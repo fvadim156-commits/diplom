@@ -587,10 +587,66 @@ function personal(t){
  let i=db.tasks.indexOf(t)
  return `<div class="personal row"><input aria-label="Выполнено" type=checkbox ${t.ok?'checked':''} onchange="db.tasks[${i}].ok=this.checked;updateWork()"><button class=grow onclick="taskForm(${i})"><b style="${t.ok?'text-decoration:line-through;color:var(--d)':''}">${esc(t.text)}</b><small>${personalDate(t)} · ${esc(t.course||'Без предмета')}</small>${t.note?'<small class=excerpt>'+esc(t.note)+'</small>':''}</button><button class=link aria-label="Изменить" onclick="taskForm(${i})">›</button></div>`
 }
+function carryPanel(l){
+ if(!l.length)return ''
+ return `<details class=more><summary>Осталось с прошлых дней · ${l.length}</summary><form onsubmit="return false" onchange="pickCount(this)"><button class=link type=button onclick="let a=[...this.form.querySelectorAll('input')],v=a.some(x=>!x.checked);a.forEach(x=>x.checked=v);pickCount(this.form)">Выбрать все</button>
+ ${l.map(t=>`<div class=row><label class="row grow"><input type=checkbox value="${db.tasks.indexOf(t)}"><span class=grow>${esc(t.text)}<small>${t.day?personalDate(t):'Без даты'} · ${esc(t.course||'Без предмета')}</small></span></label><button type=button class=link aria-label="Изменить" onclick="taskForm(${db.tasks.indexOf(t)})">›</button></div>`).join('')}
+ <div class=row style="flex-wrap:wrap"><button type=button class=link disabled onclick="carry(this.form,true)">Завершить</button><button type=button class=link disabled onclick="carry(this.form,false)">Перенести</button></div></form></details>`
+}
+function pickCount(f){
+ let n=f.querySelectorAll(':checked').length
+ f.firstElementChild.textContent=n===f.querySelectorAll('input').length?'Снять выбор':'Выбрать все'
+ f.lastElementChild.querySelectorAll('button').forEach(b=>b.disabled=!n)
+}
+function carry(f,done){
+ let a=[...f.querySelectorAll(':checked')].map(x=>db.tasks[x.value]).filter(t=>t&&!t.ok&&t.day<today())
+ if(!a.length)return
+ function apply(v){
+ if(!done&&(!v||v<today()))return alert('Выбери сегодня или будущую дату')
+ if(!done)$('#planner').close()
+ for(let t of a)if(done){t.ok=true;if(!t.day)t.day=today()}else t.day=v
+ updateWork();notifyUndo((done?'Завершено':'Перенесено на '+short(v))+' · '+a.length)
+ }
+ if(done)return apply()
+ popupForm('Перенести · '+a.length,dateField('when',today(),'На какую дату?')+'<button class=cta>Перенести</button>','')
+ $('#planner form').onsubmit=e=>{e.preventDefault();apply(e.currentTarget.elements.when.value)}
+}
+function backupProgress(n){
+ if(lesson)return
+ try{let k=key+'.sinceCopy';localStorage.setItem(k,String(n?Math.min(10,(Number(localStorage.getItem(k))||0)+n):0))}catch{}
+}
+function backupHint(){
+ try{if(lesson||Number(localStorage.getItem(key+'.sinceCopy'))!==10)return ''}catch{return ''}
+ return `<section class=notice><b>Сохранить резервную копию?</b><small>Изменения пока хранятся на этом устройстве.</small><div class=row><button class=link onclick="backup()">Скачать копию</button><button class=link onclick="backupProgress(0);this.closest('section').remove()">Пропустить</button></div></section>`
+}
+function support(){
+ $('main').innerHTML=`<button class=link onclick="go(4)">‹ Профиль</button><h1>Помощь и поддержка</h1>
+ <section class="list prefs">${pref('pen','Предложить идею','feedback(false)')+pref('filter','Сообщить об ошибке','feedback(true)')+pref(7,'Пройти обучение','guide()')}</section>
+ <h2>Частые вопросы</h2>
+ <details class=more><summary>Как перенести оценки?</summary><p>Скопируй запрос в разделе «Импорт оценок». Отправь его вместе со скриншотами зачётки в выбранный ИИ. Загрузи полученный JSON и проверь семестры, оценки, часы и зачётные единицы перед сохранением.</p><button class=link onclick="importPage()">Импорт оценок ›</button></details>
+ <details class=more><summary>Почему зачёт не меняет средний балл?</summary><p>«Зачтено» попадает в ведомость без числовой оценки. Дифференцированные зачёты с оценкой учитываются. В разделе «Диплом» нажми на строку со стрелкой, чтобы увидеть расчёт по нескольким оценкам.</p></details>
+ <details class=more><summary>Как перенести оставшиеся задачи?</summary><p>Открой сегодняшний день и раскрой «Осталось с прошлых дней» в личных задачах. Выбери дела и нажми «Завершить» или «Перенести». Сроки сдачи предметов задаются отдельно в «Учёбе».</p></details>
+ <details class=more><summary>Как вернуть данные или сменить телефон?</summary><p>Недавнее действие можно отменить в профиле. Для переноса скачай резервную копию и восстанови её на новом устройстве. Ссылка на приложение не содержит твоих записей.</p><button class=link onclick="copyPage()">Резервная копия ›</button></details>`
+ scrollTo(0,0)
+}
+function feedback(bug){
+ popupForm(bug?'Сообщить об ошибке':'Предложить идею',`<label>${bug?'Что пошло не так?':'Что улучшить?'}<textarea required rows=5 maxlength=1500></textarea></label><small>Выбери чат с автором или скопируй текст и отправь вручную. Добавим только версию и тип обращения.</small>${navigator.share?'<button class=cta>Поделиться</button>':''}<button type=button class=link id=copyMsg>Скопировать</button><small id=msgStatus role=status></small>`,'')
+ const form=$('#planner form'),area=form.querySelector('textarea'),status=$('#msgStatus')
+ const text=()=>'Диплом '+release+' · '+(bug?'Ошибка':'Идея')+'\n'+area.value.trim()
+ $('#copyMsg').onclick=async()=>{
+ if(!area.value.trim())return area.focus()
+ try{await navigator.clipboard.writeText(text());status.textContent='Скопировано. Вставь сообщение в чат с автором.'}
+ catch{area.select();status.textContent='Скопируй выделенный текст вручную.'}
+ }
+ form.onsubmit=async e=>{
+ e.preventDefault();if(!area.value.trim())return area.focus()
+ try{await navigator.share({text:text()})}catch(err){if(err.name!=='AbortError')status.textContent='Скопируй текст и отправь вручную.'}
+ }
+}
 function tasksView(){
  let a=db.tasks.filter(t=>t.day===day),late=db.tasks.filter(t=>!t.ok&&t.day<today()).sort((a,b)=>a.day.localeCompare(b.day)),next=db.tasks.filter(t=>!t.ok&&t.day>today()).sort((a,b)=>a.day.localeCompare(b.day))
  let group=(name,l)=>l.length?`<details class=more><summary>${name} · ${l.length}</summary>${l.map(personal).join('')}</details>`:''
- return `<div class=row><h2>Мои задачи</h2><button class=plus aria-label="Добавить задачу" onclick="taskForm()">+</button></div>${a.length?'<section class=list>'+a.sort((x,y)=>Number(x.ok)-Number(y.ok)).map(personal).join('')+'</section>':'<button class=empty onclick="taskForm()">Что запланировать на этот день?</button>'}${day===today()?group('Просрочено',late)+group('Дальше по плану',next):''}`
+ return `<div class=row><h2>Мои задачи</h2><button class=plus aria-label="Добавить задачу" onclick="taskForm()">+</button></div>${a.length?'<section class=list>'+a.sort((x,y)=>Number(x.ok)-Number(y.ok)).map(personal).join('')+'</section>':'<button class=empty onclick="taskForm()">Что запланировать на этот день?</button>'}${day===today()?carryPanel(late)+group('Дальше по плану',next):''}`
 }
 function taskForm(i=-1){
  let t=db.tasks[i]||{day,text:''},names=[...new Set([t.course,...work().filter(x=>x.s===db.semester).map(x=>x.n),...work().map(x=>x.n)].filter(Boolean))]
@@ -607,7 +663,7 @@ function taskForm(i=-1){
 }
 function storeTask(i,f){
  let v=f.elements,t={text:v.todo.value.trim(),day:v.when.value,course:v.course.value,note:v.note.value.trim(),ok:db.tasks[i]?.ok||false}
- if(!t.text){v.todo.focus();return}
+ if(!t.text){v.todo.focus();return}if(!t.day)return alert('Выбери дату задачи')
  db.tasks[i<0?db.tasks.length:i]=t;day=t.day;$('#planner').close();save();go(page)
 }
 function popupForm(title,inside,submit){
@@ -889,7 +945,7 @@ function applyResults(){
  }
  if(g&&g!==r.g)writeGrade(r.i,g)
  }
- book=a[0][0].s;save();proposals=[];go(3)}
+ book=a[0][0].s;backupProgress(10);save();proposals=[];go(3)}
 
 function endGuide(){try{localStorage.setItem(key+'.tourInteractive2','1')}catch{}$('#intro').close()}
 function startGuide(){let done=false;try{done=localStorage.getItem(key+'.tourInteractive2')}catch{}if(!done)welcome()}
@@ -1188,7 +1244,7 @@ for(let k of ['grades','work','tasks','order','semester','night','name']){
 function record(){
  let now=JSON.stringify(db)
  if(snapshot&&snapshot!==now){
- let prev=JSON.parse(snapshot),label=labelFor(prev),slide=label.endsWith('%')&&Date.now()-stamp<1300&&journal.at(-1)?.label.split(' · ').slice(0,2).join()===label.split(' · ').slice(0,2).join()
+ let prev=JSON.parse(snapshot);if(['grades','tasks'].some(k=>JSON.stringify(prev[k])!==JSON.stringify(db[k])))backupProgress(1);let label=labelFor(prev),slide=label.endsWith('%')&&Date.now()-stamp<1300&&journal.at(-1)?.label.split(' · ').slice(0,2).join()===label.split(' · ').slice(0,2).join()
  if(slide)journal.pop()
  journal.push({data:slide?dragStart:snapshot,label,when:new Date().toLocaleString('ru')})
  if(!slide)dragStart=snapshot
@@ -1228,7 +1284,7 @@ let mine=[]
 function scenarios(){comparePlans=[];let min=db.goal?null:minimum();return `<h2>Прогноз среднего балла</h2><section class="list compare">${scenario('Все оставшиеся на 5',complete(),'filter')}${min?scenario('Минимум для отличия',min,'cup'):''}${slots.some(i=>i!=null)&&sourceSim===sim?scenario('Мои исправления',corrected(slots),'history'):''}${scenario('Мой прогноз',sim)}${mine.map(x=>scenario(x.label,x.p)).join('')}</section>
 <button class=cta onclick="mode=0;editingPlan=true;clearFilters();report()">＋ Создать сценарий</button><center>Оценки в зачётке не изменятся</center><details class=more><summary>Другие варианты</summary>${scenario('Фактические оценки',{})}${scenario('Оставшиеся на 4',complete({},4))}<small>${db.goal?'':'В автоматических сценариях для испытаний ГИА без оценки заложена 5.'} Свои варианты хранятся до конца сеанса или изменения зачётки.</small></details>`}
 function remember(){let n=prompt('Название варианта');if(n?.trim()){mine=[...mine.slice(-2),{label:n,p:{...sim}}];report()}}
-const release='1.4.6',changes='При импорте часов сохраняются зачётные единицы и наоборот. Изменения значений из учебного плана нужно подтвердить на сверке.'
+const release='1.5.0',changes='Личные задачи за прошлые дни можно завершить или перенести вместе. В профиле появилась помощь, после импорта — напоминание о копии.'
 let slots=[null,null],sourceSim,pendingUpdate='',postponed=''
 function modal(html){
  let b=$('#extra');b.innerHTML='<button class="link" style="float:right" onclick="this.closest(\'dialog\').close()">Закрыть</button>'+html
@@ -1564,8 +1620,8 @@ return `<svg aria-hidden=true viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
 function pref(k,t,fn,h=''){return `<button onclick="${fn}">${typeof k==='number'?icon(k):glyph(k)}<span class=grow>${t}${h?'<small>'+h+'</small>':''}</span></button>`}
 function profile(){return `<div class=row><h1>Профиль</h1><button class=round id=shareBtn aria-label="Поделиться" onclick="sendLink()">${glyph('share')}</button></div>
 <section class="panel user">${cad(5)}<div><button onclick="let n=prompt('Имя',db.name||'');if(n!==null){db.name=n.trim();save();go(4)}">${esc(db.name||'Мой профиль')} ${glyph('pen')}</button><p>СПбГАСУ · ПГС</p><select aria-label="Семестр" onchange="term=book=db.semester=+this.value;save();go(4)">${sem(db.semester)}</select></div></section>
-<h2>Настройки</h2><section class="list prefs">${pref('down','Импорт оценок','importPage()')+pref('cup','Цель и сессия','preferences()',goals[db.goal||0])+pref('paint','Оформление','appearance()').replace('</button>','<em>'+skinNames[activeSkin()]+'</em></button>')+pref('filter','Главный экран','edit()')+pref(7,'Пройти обучение','guide()')}</section>
-<h2>Мои данные</h2><section class="list prefs">${pref('box','Резервная копия','copyPage()','Данные хранятся на устройстве')+pref('history','История и отмена','historyView()')+pref('trash','Корзина','trash()')}</section><section class="list prefs">${pref('box','О приложении','about()',release)}</section>${installInfo()}`}
+<h2>Настройки</h2><section class="list prefs">${pref('down','Импорт оценок','importPage()')+pref('cup','Цель и сессия','preferences()',goals[db.goal||0])+pref('paint','Оформление','appearance()').replace('</button>','<em>'+skinNames[activeSkin()]+'</em></button>')+pref('filter','Главный экран','edit()')}</section>
+<h2>Мои данные</h2><section class="list prefs">${pref('box','Резервная копия','copyPage()','Данные хранятся на устройстве')+pref('history','История и отмена','historyView()')+pref('trash','Корзина','trash()')}</section><section class="list prefs">${pref(7,'Помощь и поддержка','support()')+pref('box','О приложении','about()',release)}</section>${installInfo()}`}
 const skinNames=['Светлая','Тёмная','Зимняя','Шалфей']
 function appearance(){let i=activeSkin()
 $('main').innerHTML=`<div class=row><button class=back aria-label="Профиль" onclick="go(4)">‹</button><h1>Оформление</h1></div><h2>Тема приложения</h2><div class=samples>${skinNames.map((x,j)=>`<button aria-pressed="${i===j}" onclick="db.skin=${j};theme();appearance()"><span class=sample><span class=mini>4,78${cad(5)}</span><span class=sampleRow>МК</span><span class=sampleRow>Р</span></span>${x}</button>`).join('')}</div>
@@ -1581,7 +1637,7 @@ ${target?`<path d="M43 ${24+94*(5-target)/(5-lo)}H334" stroke="var(--gold)" stro
 
 function installInfo(){return `${""}<details class=more><summary>Как установить на телефон</summary><p>iPhone · Открой ссылку в Safari → Поделиться → На экран «Домой».</p><p>Android · Меню Chrome → Установить приложение или Добавить на главный экран.</p><small>Сначала установи и запусти с иконки, потом заполняй зачётку. Ссылка не содержит твоих данных.</small></details>`}
 function copyPage(){$('main').innerHTML=`<div class=row><button class=back onclick="go(4)">‹</button><h1>Резервная копия</h1></div>${safety()}${dailyPanel()}<section><b>Данные на этом устройстве</b><p>Данные хранятся только в этом браузере или установленном приложении. Перед сменой устройства сохрани копию.</p><button class=cta onclick="backup()">Скачать копию</button><label class=extraTick><input type=checkbox id=withStyle> Восстановить настройки оформления</label><label>Восстановить резервную копию<input type=file accept=".json,application/json" onchange="restore(this.files[0])"></label></section><small>Последний запрос на скачивание · ${esc(backupInfo())}</small><small>В истории доступны до 25 локальных снимков. Очистка данных браузера удалит и их.</small>`;scrollTo(0,0)}
-function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,createdAt:new Date().toISOString(),version:release})],{type:'application/json'}));a.download='Diplom-'+today()+'.json';a.click();try{localStorage.setItem(key+'.export',new Date().toLocaleString('ru'));go(4)}catch{}setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,createdAt:new Date().toISOString(),version:release})],{type:'application/json'}));a.download='Diplom-'+today()+'.json';a.click();backupProgress(0);try{localStorage.setItem(key+'.export',new Date().toLocaleString('ru'));go(4)}catch{}setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function restore(f){if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.grades)||!x.grades.length)throw Error()
 let g=x.grades.map(r=>{if(typeof r.n!='string'||!Number.isInteger(r.s)||r.s<1||r.s>8||!Object.keys(kinds).includes(r.k)||!(r.k==='З'?['-','з']:['-','2','3','4','5']).includes(r.g))throw Error()
 return {...loadData(r),manualLoad:!!r.manualLoad,n:r.n,s:r.s,k:r.k,g:r.g,excluded:r.excluded===true,off:!!r.off,noTask:!!r.noTask,date:/^\d{4}-\d\d-\d\d$/.test(r.date)?String(r.date):'',steps:clean(r.steps||[])}})
@@ -1593,7 +1649,7 @@ if(full&&!$('#withStyle')?.checked)for(let k of ['skin','night','motion','order'
 if(full&&!next.order.length)next.order=[4,0,2,3]
 if(confirm(['Копия · '+dateInfo,'Предметов · '+new Set(active.map(r=>token(r.n))).size,'Оценок и зачётов · '+active.filter(r=>r.g!=='-').length,'Учебных задач · '+(x.work?.filter(t=>!t.removed).length??'—'),'Личных задач · '+(x.tasks?.length||0),'Сейчас результатов · '+rows().filter(r=>r.g!=='-').length,full?'Заменить данные из копии?':'Заменить зачётку и этапы подготовки?'].join('\n'))){
 if(!checkpoint('восстановления'))return
-resetState();db={...next,grades:g};if(full&&Array.isArray(x.work))db.work=x.work.filter(t=>typeof t.n==='string'&&typeof t.t==='string'&&Number.isInteger(t.s)).map(t=>({n:t.n,t:t.t,s:t.s,p:Math.min(100,Math.max(0,+t.p||0)),d:/^\d{4}-\d\d-\d\d$/.test(t.d)?String(t.d):'',note:String(t.note||''),pin:!!t.pin,before:Math.min(99,Math.max(0,+t.before||0)),local:!!t.local,removed:!!t.removed}));initWork();term=db.semester;lock=false;book=db.semester;sim={};theme(false);go(0)}}catch{alert('Проверь формат копии. Нужен JSON приложения «Диплом».')}}
+resetState();db={...next,grades:g};if(full&&Array.isArray(x.work))db.work=x.work.filter(t=>typeof t.n==='string'&&typeof t.t==='string'&&Number.isInteger(t.s)).map(t=>({n:t.n,t:t.t,s:t.s,p:Math.min(100,Math.max(0,+t.p||0)),d:/^\d{4}-\d\d-\d\d$/.test(t.d)?String(t.d):'',note:String(t.note||''),pin:!!t.pin,before:Math.min(99,Math.max(0,+t.before||0)),local:!!t.local,removed:!!t.removed}));initWork();term=db.semester;lock=false;book=db.semester;sim={};theme(false);backupProgress(0);go(0)}}catch{alert('Проверь формат копии. Нужен JSON приложения «Диплом».')}}
 function move(k,d){let a=db.order,i=a.indexOf(k);if(!d){if(i<0)a.push(k);else if(a.length>1)a.splice(i,1)}else{a.splice(i,1);a.splice(i+d,0,k)}save();edit()}
 function edit(){let a=db.order,row=k=>{let i=a.indexOf(k);return `<div class="row sort"><button onclick="move(${k},0)">${i<0?'＋':'−'}</button><b class=grow>${names[k]}</b>${i<0?'':`<button ${i?'':'disabled'} onclick="move(${k},-1)">↑</button><button ${i===a.length-1?'disabled':''} onclick="move(${k},1)">↓</button>`}</div>`}
 $('main').innerHTML=`<div class=row><h2>Настроить главную</h2><button class=link onclick="go(0)">Готово</button></div><label class=extraTick><input type=checkbox ${db.session?'checked':''} onchange="db.session=this.checked;save()"> Режим сессии</label><small>Пока он включён, на главной видны сдачи текущего семестра вместо обычных блоков.</small><section class=list>${a.map(row).join('')}</section><h2>Можно добавить</h2>${names.map((_,k)=>a.includes(k)?'':row(k)).join('')}<button class=link onclick="db.order=[4,0,2,3];save();edit()">Вернуть исходный вид</button>`}
@@ -1606,7 +1662,7 @@ function tweenScore(){
  function frame(t){let p=Math.min(1,(t-start)/420);if(!el.isConnected)return;el.textContent=p===1?final:(db.digits===3?precise:decimal)(prev+(v-prev)*(1-(1-p)**3));if(p<1)requestAnimationFrame(frame)}
  requestAnimationFrame(frame)
 }
-function go(n){opened=null;page=n;$('header').hidden=n!==0;$('nav')?.remove();$('#adjust').hidden=n!==0;$('main').innerHTML=[home,study,calendar,grades,profile,diploma][n]();$('article').insertAdjacentHTML('beforeend','<nav>'+tabs.map((t,i)=>`<button class="${(i===2?5:i)===n?'active':''}" onclick="navigate(${i===2?5:i})">${icon(i===2?7:i)+t}</button>`).join('')+'</nav>');if(typeof window!=='undefined'&&(n===0||n===5))tweenScore();scrollTo(0,0)}
+function go(n){opened=null;page=n;$('header').hidden=n!==0;$('nav')?.remove();$('#adjust').hidden=n!==0;$('main').innerHTML=([0,3,4].includes(n)?backupHint():'')+[home,study,calendar,grades,profile,diploma][n]();$('article').insertAdjacentHTML('beforeend','<nav>'+tabs.map((t,i)=>`<button class="${(i===2?5:i)===n?'active':''}" onclick="navigate(${i===2?5:i})">${icon(i===2?7:i)+t}</button>`).join('')+'</nav>');if(typeof window!=='undefined'&&(n===0||n===5))tweenScore();scrollTo(0,0)}
 $('.logo').innerHTML='<svg viewBox="0 0 100 100" style="stroke-width:5"><path d="M10 40L50 22L90 40L50 58Z M25 53V69Q38 68 50 77Q62 68 75 69V53"/><path stroke="#e9a934" d="M88 40V63"/></svg>Диплом'
 function welcome(){
  let b=$('#intro')
