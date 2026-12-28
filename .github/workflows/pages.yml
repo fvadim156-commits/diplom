@@ -1,0 +1,94 @@
+name: Diplom checks and Pages
+on:
+  push:
+    branches: [main, beta]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: diplom-pages
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare stable and isolated beta
+        run: |
+          set -eu
+          mkdir -p public/beta
+          files="index.html sw.js version.json manifest.webmanifest drawings.png 180.png 192.png 512.png"
+          git archive origin/main $files | tar -x -C public
+          ref=origin/main
+          if git rev-parse --verify -q origin/beta; then ref=origin/beta; fi
+          git archive "$ref" $files | tar -x -C public/beta
+          cd public/beta
+          node <<'NODE'
+          const fs=require('node:fs')
+          for(const file of ['index.html','sw.js']){
+            let s=fs.readFileSync(file,'utf8')
+            if(!s.includes('diplom.group.v1'))throw Error('Storage key changed')
+            s=s.replaceAll('diplom.group.v1','diplom.beta.v1').replaceAll('diplom-offline-v1','diplom-beta-offline-v1')
+            .replace('<title>','<title>Beta · ').replace('<h2>Привет!</h2>','<h2>Тестовая версия</h2>')
+            .replace('<div class=logo></div>','<div class=logo></div><small style="font-weight:700;color:var(--g)">β</small>')
+            fs.writeFileSync(file,s)
+          }
+          let m=JSON.parse(fs.readFileSync('manifest.webmanifest'))
+          m.name=m.short_name='Диплом β'
+          m.id=m.scope=m.start_url='./'
+          fs.writeFileSync('manifest.webmanifest',JSON.stringify(m))
+          NODE
+      - name: Test grades, GIA, import, backup and restore
+        run: |
+          cat > check.cjs <<'CHECK'
+          const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict')
+          const read=f=>fs.readFileSync(f,'utf8')
+          const html=read('index.html')
+          new vm.Script(read('sw.js'))
+          const el=new Proxy({style:{setProperty(){}},dataset:{},classList:{add(){},remove(){},toggle(){}},querySelectorAll:()=>[]},{get:(t,k)=>t[k]??(()=>el)})
+          let data={},blob
+          let ctx=vm.createContext({structuredClone,document:{querySelector:()=>el,querySelectorAll:()=>[],body:el,documentElement:el,createElement:()=>el},localStorage:{getItem:k=>data[k],setItem:(k,v)=>data[k]=v},navigator:{},window:{},location:{protocol:'file:'},matchMedia:()=>({matches:false}),alert:s=>{throw Error(s)},confirm:()=>true,setTimeout(){},clearTimeout(){},scrollTo(){},scrollY:0,Blob,URL:{createObjectURL:b=>{blob=b}},console})
+          const run=s=>vm.runInContext(s,ctx,{filename:'app.js'})
+          run(html.split('<script>')[1].split('</script>')[0])
+          assert.equal(run('release'),JSON.parse(read('version.json')).version)
+          console.log(run('rows()[0]'),run('stats().count'))
+          
+          assert(run("rows().every(r=>r.g==='-')&&!db.tasks.length"))
+          assert.equal(run("decodeGrades({extra:[{semester:1,name:'Test',kind:'Э',grade:4,hours:108,credits:3}]})[0].volume.hours"),108)
+          assert.throws(()=>run("decodeGrades({extra:[{semester:1,name:'Test',kind:'Э',grade:7}]})"))
+          run("db.grades.forEach(r=>r.g=r.k==='З'?'з':'5');db.tasks.push({text:'Test',day:'2026-01-02',ok:false,note:'note'});save()")
+          assert.equal(run('rawAvg(stats())'),5)
+          assert(run("stats().ok&&finals().every(f=>f.k!=='З')"))
+          run("db.grades.find(r=>r.k==='В').g='4'")
+          assert(!run('stats().ok'))
+          run("backup();db.tasks=[];db.grades[0].g='3'")
+          ctx.copy=blob
+          run('restore(copy)').then(()=>{
+           assert.equal(run("db.tasks[0].note"),'note')
+           assert.equal(run("db.grades[0].g"),'5')
+           assert.equal(run("JSON.parse(localStorage.getItem(key)).grades[0].g"),'5')
+           console.log('Checks passed')
+          }).catch(e=>{console.error(e);process.exitCode=1})
+          CHECK
+          (cd public && node ../check.cjs)
+          (cd public/beta && node ../../check.cjs)
+          grep -q diplom-beta-offline public/beta/sw.js
+          grep -q diplom.beta.v1 public/beta/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+  deploy:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
