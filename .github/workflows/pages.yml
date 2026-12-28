@@ -59,6 +59,30 @@ jobs:
           assert(run("rows().every(r=>r.g==='-')&&!db.tasks.length"))
           assert.equal(run("decodeGrades({extra:[{semester:1,name:'Test',kind:'Э',grade:4,hours:108,credits:3}]})[0].volume.hours"),108)
           assert.throws(()=>run("decodeGrades({extra:[{semester:1,name:'Test',kind:'Э',grade:7}]})"))
+          if(run('typeof importBase')==='function'){
+           const sampleMath146=run('structuredClone(db.grades[0])')
+           const reset=()=>{ctx.sampleMath146=sampleMath146;run("db.grades[0]={...sampleMath146,g:'4'}")}
+           const apply=(payload,g='')=>{
+            ctx.payload=payload
+            run("showResults(decodeGrades({P001:payload}))")
+            el.value=g;el.checked=true;run("applyResults()")
+           }
+           reset()
+           let review=run("volumeReview({hours:150},rows()[0],0,rows()[0])")
+           assert(review.includes('144 ч')&&review.includes('150 ч')&&review.includes('4 з.е.')&&!review.includes('checked'))
+           el.checked=false
+           assert.equal(run("selectedVolume({r:rows()[0],target:rows()[0],volume:{hours:150}},0)"),null)
+           apply({hours:150})
+           assert(run("volumePreset().P001.credits===4&&volumePreset().P001.hours===150&&rows()[0].g==='4'"))
+           apply({credits:5})
+           assert(run("unitData(rows()[0]).hours===150"))
+           reset();apply({credits:5})
+           assert(run("unitData(rows()[0]).hours===144&&unitData(rows()[0]).credits===5"))
+           reset();apply({grade:'5'},'5')
+           assert(run("unitData(rows()[0]).credits===4&&unitData(rows()[0]).hours===144"))
+           reset();apply({hours:150})
+           console.log('Partial volume imports passed')
+          }
           run("db.grades.forEach(r=>r.g=r.k==='З'?'з':'5');db.tasks.push({text:'Test',day:'2026-01-02',ok:false,note:'note'});save()")
           assert.equal(run('rawAvg(stats())'),5)
           assert(run("stats().ok&&finals().every(f=>f.k!=='З')"))
@@ -70,6 +94,7 @@ jobs:
            assert.equal(run("db.tasks[0].note"),'note')
            assert.equal(run("db.grades[0].g"),'5')
            assert.equal(run("JSON.parse(localStorage.getItem(key)).grades[0].g"),'5')
+           if(run('typeof importBase')==='function')assert(run('unitData(rows()[0]).credits===4&&unitData(rows()[0]).hours===150'))
            console.log('Checks passed')
           }).catch(e=>{console.error(e);process.exitCode=1})
           CHECK
@@ -92,3 +117,5 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+
+
