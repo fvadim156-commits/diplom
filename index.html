@@ -573,9 +573,17 @@ function reminder(){
  let row=t=>`<button class=item onclick="askMark(${t.i})"><span class=grow>${esc(t.n)}<small>${esc(t.t)} · ${t.s} семестр</small></span><b>Внести ›</b></button>`
  return `<section class=notice><b>Нет результата · ${a.length}</b><small>Готовность 100%. Осталось заполнить зачётку.</small>${row(a[0])}${a.length>1?'<details><summary>Ещё '+(a.length-1)+'</summary>'+a.slice(1).map(row).join('')+'</details>':''}</section>`
 }
+function personalDate(t,now=today()){
+ const days=Math.round((date(t.day)-date(now))/86400000)
+ if(days===0)return 'Сегодня'
+ if(days===1)return 'Завтра'
+ if(days===-1)return 'Вчера'
+ if(days < -1&&!t.ok)return short(t.day)+' · просрочено на '+(-days)+' дн.'
+ return short(t.day)
+}
 function personal(t){
  let i=db.tasks.indexOf(t)
- return `<div class="personal row"><input aria-label="Выполнено" type=checkbox ${t.ok?'checked':''} onchange="db.tasks[${i}].ok=this.checked;updateWork()"><button class=grow onclick="taskForm(${i})"><b style="${t.ok?'text-decoration:line-through;color:var(--d)':''}">${esc(t.text)}</b><small>${short(t.day)} · ${esc(t.course||'Без предмета')}</small>${t.note?'<small class=excerpt>'+esc(t.note)+'</small>':''}</button><button class=link aria-label="Изменить" onclick="taskForm(${i})">›</button></div>`
+ return `<div class="personal row"><input aria-label="Выполнено" type=checkbox ${t.ok?'checked':''} onchange="db.tasks[${i}].ok=this.checked;updateWork()"><button class=grow onclick="taskForm(${i})"><b style="${t.ok?'text-decoration:line-through;color:var(--d)':''}">${esc(t.text)}</b><small>${personalDate(t)} · ${esc(t.course||'Без предмета')}</small>${t.note?'<small class=excerpt>'+esc(t.note)+'</small>':''}</button><button class=link aria-label="Изменить" onclick="taskForm(${i})">›</button></div>`
 }
 function tasksView(){
  let a=db.tasks.filter(t=>t.day===day),late=db.tasks.filter(t=>!t.ok&&t.day<today()).sort((a,b)=>a.day.localeCompare(b.day)),next=db.tasks.filter(t=>!t.ok&&t.day>today()).sort((a,b)=>a.day.localeCompare(b.day))
@@ -1187,7 +1195,7 @@ let mine=[]
 function scenarios(){comparePlans=[];let min=db.goal?null:minimum();return `<h2>Прогноз среднего балла</h2><section class="list compare">${scenario('Все оставшиеся на 5',complete(),'filter')}${min?scenario('Минимум для отличия',min,'cup'):''}${slots.some(i=>i!=null)&&sourceSim===sim?scenario('Мои исправления',corrected(slots),'history'):''}${scenario('Мой прогноз',sim)}${mine.map(x=>scenario(x.label,x.p)).join('')}</section>
 <button class=cta onclick="mode=0;editingPlan=true;clearFilters();report()">＋ Создать сценарий</button><center>Оценки в зачётке не изменятся</center><details class=more><summary>Другие варианты</summary>${scenario('Фактические оценки',{})}${scenario('Оставшиеся на 4',complete({},4))}<small>${db.goal?'':'В автоматических сценариях для испытаний ГИА без оценки заложена 5.'} Свои варианты хранятся до конца сеанса или изменения зачётки.</small></details>`}
 function remember(){let n=prompt('Название варианта');if(n?.trim()){mine=[...mine.slice(-2),{label:n,p:{...sim}}];report()}}
-const release='1.4.3',changes='После первой загрузки приложение открывается из памяти телефона. Проверить готовность можно в профиле в разделе «О приложении».'
+const release='1.4.4',changes='В «Моих задачах» видно, что запланировано на сегодня и завтра, а у пропущенных задач — срок просрочки.'
 let slots=[null,null],sourceSim,pendingUpdate='',postponed=''
 function modal(html){
  let b=$('#extra');b.innerHTML='<button class="link" style="float:right" onclick="this.closest(\'dialog\').close()">Закрыть</button>'+html
