@@ -457,6 +457,8 @@ function saveUnits(form){
  }
  let totals
  try{totals=loadData({credits:form.elements.totalZ.value,hours:form.elements.contactH.value})}catch(e){alert(e.message);return}
+ let cleared=changes.filter(([i,v])=>{let old=unitData(db.grades[i]);return old.credits&&!v.credits||old.hours&&!v.hours})
+ if(cleared.length&&!confirm('Будут очищены ранее заполненные часы или зачётные единицы по дисциплинам: '+cleared.length+'. Сохранить изменения?'))return
  db.programZ=totals.credits||null;db.contactH=totals.hours||null
  for(let [i,v] of changes)Object.assign(db.grades[i],{credits:null,hours:null,manualLoad:true},v)
  save();printPage('appendix')
@@ -825,20 +827,32 @@ function newChoice(r,j){
 
  let hidden=db.grades.find(v=>v.off&&sameCourse(v,r))
  return `${conflict?"<small>В этом семестре уже есть такой предмет с другим видом контроля. Проверь, нужна ли отдельная строка.</small>":""}<label class=extraTick><input type=checkbox id="take${j}" onchange="$('#res${j}').disabled=!this.checked"> ${hidden?'Вернуть в зачётку'+(hidden.g!=='-'?' (было '+esc(hidden.g)+')':''):'Добавить в зачётку'}</label>${r.k==='З'?'':`<label class=extraTick><input type=checkbox id="count${j}" ${(hidden?!hidden.excluded:r.k==='В')?'checked':''}> Учитывать в дипломе</label>`}`}
-function volumeReview(volume,target,j){
- return Object.entries(volume||{}).map(([field,value])=>{
- let prev=target?.[field],unit=field==='credits'?'з.е.':'ч',fmt=n=>String(n).replace('.',',')+' '+unit
- if(prev===value)return '<small>'+fmt(value)+' · уже записано</small>'
- return `<label class=extraTick><input type=checkbox id="${field}${j}" ${prev?'':'checked'}> ${prev?'Заменить '+fmt(prev)+' на ':'Взять из файла · '}${fmt(value)}</label>`
- }).join('')
+function importBase(r,target){
+ return target||db.grades.find(v=>v.off&&sameCourse(v,r))||r
+}
+function volumeReview(volume,target,j,r){
+ if(!volume)return ''
+ const row=importBase(r,target),base=unitData(row)
+ const fmt=(field,n)=>String(n).replace('.',',')+(field==='credits'?' з.е.':' ч')
+ let out=''
+ for(let field of ['credits','hours']){
+ let prev=base[field],value=volume[field]
+ if(!value||value===prev)continue
+ let label=prev?(base!==row?'По плану ПГС · ':'Сейчас · ')+fmt(field,prev)+' → '+fmt(field,value):'Взять из файла · '+fmt(field,value)
+ out+='<label class=extraTick><input type=checkbox id="'+field+j+'" '+(prev?'':'checked')+'> '+label+'</label>'
+ }
+ if(!out)return '<small>Объём совпадает</small>'
+ for(let field of ['credits','hours'])if(base[field]&&(!volume[field]||volume[field]===base[field]))out+='<small>Без изменений · '+fmt(field,base[field])+'</small>'
+ return out
 }
 function selectedVolume(x,j){
- let a=Object.entries(x.volume||{}).filter(([field,v])=>v!==x.target?.[field]&&$('#'+field+j)?.checked)
+ let base=unitData(importBase(x.r,x.target))
+ let a=Object.entries(x.volume||{}).filter(([field,v])=>v!==base[field]&&$('#'+field+j)?.checked)
  return a.length?Object.fromEntries(a):null
 }
 function showResults(a){
  proposals=a.map(x=>({...x,target:rows().find(r=>sameCourse(r,x.r))}))
- $('#review').innerHTML=`<h2>Сверка · ${a.length}</h2><small>«—» оставляет оценку без изменений. Объём можно загрузить отдельно. Проверь отмеченные поля перед сохранением. Уже заполненные оценки не заменятся, пока ты сам не выберешь новый результат.</small>`+proposals.map(({r,g,target,volume},j)=>`${!j||a[j-1].r.s!==r.s?'<h2>'+r.s+' семестр</h2>':''}<section><div class=row><span class=grow>${title(r)}<small>${kinds[r.k]} · файл: ${g==='з'?'зачёт':g||'без оценки'}${!target?' · нет в зачётке':target.g!=='-'?' · в зачётке: '+target.g:''}</small></span><select aria-label="Результат" class=score id="res${j}" ${target?'':'disabled'}>${['',...r.k==='З'?['з']:['5','4','3','2']].map(v=>opt(v,v==='з'?'Зачёт':v||'—',!target||target.g==='-'?g:'')).join('')}</select></div>${target?'':newChoice(r,j)}${volumeReview(volume,target,j)}</section>`).join('')+'<button class=cta onclick="applyResults()">Записать после сверки</button>'
+ $('#review').innerHTML=`<h2>Сверка · ${a.length}</h2><small>«—» оставляет оценку без изменений. Объём можно загрузить отдельно. Чтобы заменить часы или зачётные единицы, отметь нужные изменения. Уже заполненные оценки не заменятся, пока ты сам не выберешь новый результат.</small>`+proposals.map(({r,g,target,volume},j)=>`${!j||a[j-1].r.s!==r.s?'<h2>'+r.s+' семестр</h2>':''}<section><div class=row><span class=grow>${title(r)}<small>${kinds[r.k]} · файл: ${g==='з'?'зачёт':g||'без оценки'}${!target?' · нет в зачётке':target.g!=='-'?' · в зачётке: '+target.g:''}</small></span><select aria-label="Результат" class=score id="res${j}" ${target?'':'disabled'}>${['',...r.k==='З'?['з']:['5','4','3','2']].map(v=>opt(v,v==='з'?'Зачёт':v||'—',!target||target.g==='-'?g:'')).join('')}</select></div>${target?'':newChoice(r,j)}${volumeReview(volume,target,j,r)}</section>`).join('')+'<button class=cta onclick="applyResults()">Записать после сверки</button>'
  $('#review').scrollIntoView({block:'start'})}
 function activeSkin(){return db.skin??Number(db.night)}
 function moving(i){return db.motion?.[i]??!matchMedia('(prefers-reduced-motion: reduce)').matches}
@@ -870,7 +884,7 @@ function applyResults(){
  initWork();for(let [r,g,v] of a){
  if(v){
  let row=db.grades[r.i],base=unitData(row)
- if(base!==row&&(!v.credits||base.credits===v.credits)&&(!v.hours||base.hours===v.hours))Object.assign(row,loadData(base))
+ if(base!==row)Object.assign(row,loadData(base))
  Object.assign(row,{manualLoad:true},v)
  }
  if(g&&g!==r.g)writeGrade(r.i,g)
@@ -1214,7 +1228,7 @@ let mine=[]
 function scenarios(){comparePlans=[];let min=db.goal?null:minimum();return `<h2>Прогноз среднего балла</h2><section class="list compare">${scenario('Все оставшиеся на 5',complete(),'filter')}${min?scenario('Минимум для отличия',min,'cup'):''}${slots.some(i=>i!=null)&&sourceSim===sim?scenario('Мои исправления',corrected(slots),'history'):''}${scenario('Мой прогноз',sim)}${mine.map(x=>scenario(x.label,x.p)).join('')}</section>
 <button class=cta onclick="mode=0;editingPlan=true;clearFilters();report()">＋ Создать сценарий</button><center>Оценки в зачётке не изменятся</center><details class=more><summary>Другие варианты</summary>${scenario('Фактические оценки',{})}${scenario('Оставшиеся на 4',complete({},4))}<small>${db.goal?'':'В автоматических сценариях для испытаний ГИА без оценки заложена 5.'} Свои варианты хранятся до конца сеанса или изменения зачётки.</small></details>`}
 function remember(){let n=prompt('Название варианта');if(n?.trim()){mine=[...mine.slice(-2),{label:n,p:{...sim}}];report()}}
-const release='1.4.5',changes='В профиле появилась кнопка «Импорт оценок». Выбери промпт для своей зачётки или для учебного плана без оценок.'
+const release='1.4.6',changes='При импорте часов сохраняются зачётные единицы и наоборот. Изменения значений из учебного плана нужно подтвердить на сверке.'
 let slots=[null,null],sourceSim,pendingUpdate='',postponed=''
 function modal(html){
  let b=$('#extra');b.innerHTML='<button class="link" style="float:right" onclick="this.closest(\'dialog\').close()">Закрыть</button>'+html
