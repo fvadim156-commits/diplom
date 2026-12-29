@@ -352,6 +352,14 @@ body .capstone .cad{width:46%;top:50%}.capstone .dist,.capstone .row{width:52%}.
 .tryGrade{border:1px dashed var(--b);border-radius:11px;color:var(--b);min-width:52px;min-height:40px;font-weight:700}
 body .prepared .tick input:checked{background:var(--sky);border-color:var(--sky)}
 body .unit:not(.prepared):not(.finished) input[type=range]{accent-color:#eaa826}
+body #notice{touch-action:none;user-select:none;-webkit-user-select:none;padding:4px 14px;min-height:48px;gap:8px;font-size:14px;border-radius:15px;bottom:calc(76px + env(safe-area-inset-bottom))}
+body #notice .link{min-height:42px;white-space:nowrap;touch-action:none}
+body #notice:not([hidden]){animation:none}
+body .item:is(.priorityAdd,.degreeReady,.degreeLink){margin:12px 0;gap:6px;flex-wrap:wrap;border-radius:14px;min-height:48px;padding:12px;justify-content:space-between;font-size:15px}
+body .priorityAdd{background:var(--soft)}body .degreeLink{border:1px solid var(--l)}body .degreeReady{background:var(--field);color:#fff}
+.priorityAdd span,.degreeLink span,.degreeReady span{font-size:14px;font-weight:600}
+.priorityAdd span,.degreeLink span{color:var(--b)}
+body .pickCourse>b{font-size:25px}body .pickCourse[aria-pressed=true]>b{color:#c98918}
 </style><div id=paper></div><meta name=apple-mobile-web-app-capable content=yes>
 <div id=splash aria-hidden=true><img alt="" src="./192.png"></div><dialog id=extra></dialog><dialog id=planner></dialog><dialog id=intro></dialog><dialog id=resultBox></dialog><dialog id=dates aria-label="Выбор даты"></dialog><div id=weather aria-hidden=true></div><div id=notice hidden role=status></div><article><header><div class=logo></div><span class=frost aria-hidden=true>🎁 ⛄</span><button hidden class=round style="margin-left:auto" aria-label="Сменить тему" onclick="theme()"></button><button id=adjust class=round style="order:2" aria-label="Настроить главную" onclick="edit()"><svg viewBox="0 0 24 24"><path d="M2 6H22M2 12H22M2 18H22"/><g fill="var(--s)"><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></g></svg></button></header><aside id=updateBar role=status aria-live=polite hidden></aside><div id=warn></div><main></main></article>
 <script>
@@ -678,9 +686,70 @@ function canReview(){
  let a=rows()
  return a.some(r=>r.k==='В')&&a.every(r=>!openRow(r))&&stats().count>0
 }
+function priorityPanel(hot){
+ if(!hot.length)return '<button class="item priorityAdd" onclick="pickPriority()"><b>☆ В приоритете</b><span>Выбрать предмет ＋</span></button>'
+ return '<div class=row><h2>В приоритете</h2><button class=link onclick="pickPriority()">Изменить</button></div>'+cards(hot)
+}
+function pickPriority(){
+ const groups=bundles(work().filter(t=>!closedWork(t))).sort((a,b)=>Number(pinned(b[0].i))-Number(pinned(a[0].i))||Number(b[0].s===db.semester)-Number(a[0].s===db.semester)||b[0].s-a[0].s)
+ modal(`<h2>В приоритете</h2>${groups.length?`<input type=search aria-label="Поиск предмета" placeholder="Найти предмет" oninput="for(let el of this.parentElement.querySelectorAll('.pickCourse'))el.hidden=!token(el.textContent).includes(token(this.value))">${groups.map(([t])=>`<button class="item pickCourse" aria-pressed="${pinned(t.i)}" onclick="$('#extra').close();pinTask(${t.i})"><span class=grow>${esc(t.n)}<small>${t.s===9?'ВКР':t.s+' семестр'}</small></span><b>${pinned(t.i)?'★':'☆'}</b></button>`).join('')}`:'<p>Все работы завершены. Здесь можно будет выбрать предмет, когда появятся новые задачи.</p>'}`)
+}
+function degreeEntry(home=false){
+ if(lesson)return ''
+ if(canReview())return '<button class="item degreeReady" onclick="reviewDegree()"><b>Итоги обучения</b><span>Посмотреть ›</span></button>'
+ if(home)return ''
+ const count=rows().filter(openRow).length
+ return `<button class="item degreeLink" onclick="reviewDegree()"><b>Итоги обучения</b><span>${count?'Осталось · '+count:'Проверить'} ›</span></button>`
+}
 function reviewDegree(){
- if(!canReview())return
- modal(`<h2>Итоги обучения</h2><p>Все сдачи и ГИА в зачётке закрыты. Проверь, что в плане есть все предметы.</p><small>Это только просмотр. Зачётка и задачи останутся доступны для изменений.</small><button class=cta onclick="degreeCard()">Посмотреть итоги</button>`)
+ if(canReview())return degreeCard()
+ const all=rows(),missing=all.filter(openRow).sort((a,b)=>a.s-b.s),gia=all.some(r=>r.k==='В')
+ modal(`<h2>Итоги обучения</h2><p>Финальная карточка откроется после всех сдач, включая обычные зачёты и ГИА. Прогнозы не учитываются.</p>
+ ${!gia?'<button class=item onclick="document.querySelector(\'#extra\').close();book=8;go(3);newWork(-1,true);document.querySelector(\'#planner form\').elements.kind.value=\'В\';switchKind(document.querySelector(\'#planner form\'))">Добавить ГИА в 8 семестр ›</button>':''}
+ ${!stats().count&&!missing.length?'<p>Нет итоговых оценок. Проверь, какие предметы учитываются в дипломе.</p>':''}
+ ${missing.length?'<b>Не закрыто · '+missing.length+'</b>':''}
+ ${missing.map(r=>`<button class=item onclick="$('#extra').close();book=${r.s};go(3);detail(${r.i})"><span class=grow>${esc(r.n)}<small>${r.s} сем. · ${kinds[r.k]}</small></span><span>${r.g==='2'?'Пересдача':r.k==='З'?'Зачёт':'Оценка'} ›</span></button>`).join('')}`)
+}
+function faq(){
+ $('main').innerHTML=`<button class=link onclick="go(4)">‹ Профиль</button><h1>Частые вопросы</h1>
+ <details class=more><summary>Как закрепить предмет?</summary><p>На главной нажми «В приоритете» и выбери предмет. Можно также раскрыть предмет в «Учёбе» и нажать ☆. Когда все работы сданы, предмет исчезает из приоритетов.</p><button class=link onclick="go(0);pickPriority()">Выбрать предмет ›</button></details>
+ <details class=more><summary>Где посмотреть итоги обучения?</summary><p>Открой «Диплом» → «Итоги обучения». До последней сдачи там виден список того, что осталось. Просмотр итогов не блокирует изменения.</p><button class=link onclick="go(5);reviewDegree()">Открыть итоги ›</button></details>
+ <details class=more><summary>Почему 100% ещё не означает сдачу?</summary><p>Процент показывает готовность работы. После сдачи открой предмет в «Учёбе» и внеси оценку или зачёт.</p></details>
+ <details class=more><summary>Как изменить главную?</summary><p>Нажми на ползунки вверху главной. Кнопки ＋ и − меняют состав блоков, стрелки — порядок.</p><button class=link onclick="edit()">Настроить главную ›</button></details>
+ <details class=more><summary>Как оставить задачу без даты?</summary><p>В форме задачи нажми на дату → «Без даты» → «Применить». Такие дела хранятся под списком на день и не становятся просроченными.</p></details>
+ <details class=more><summary>Как отменить изменение?</summary><p>Нажми «Отменить» на плашке. Если она уже исчезла, открой историю в профиле. Смахивание вниз только скрывает плашку.</p><button class=link onclick="historyView()">История и отмена ›</button></details>
+ <button class=link onclick="guide()">Пройти обучение ›</button>`
+ scrollTo(0,0)
+}
+function showNotice(bar){
+ clearTimeout(flashTimer)
+ bar.style.translate='';bar.style.opacity='';bar.hidden=false
+ const entry=journal.at(-1);let start=null,skip=false
+ const hide=()=>{clearTimeout(flashTimer);bar.hidden=true;start=null}
+ const timer=()=>{clearTimeout(flashTimer);flashTimer=setTimeout(hide,3200)}
+ timer()
+ bar.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0)return
+ skip=false;start=e.clientY;clearTimeout(flashTimer)
+ e.target.setPointerCapture?.(e.pointerId)
+ }
+ bar.onpointermove=e=>{
+ if(start===null||!e.isPrimary)return
+ let dy=Math.max(0,e.clientY-start)
+ if(dy>7)skip=true
+ bar.style.translate='0 '+dy+'px';bar.style.opacity=String(Math.max(.25,1-dy/95))
+ }
+ bar.onpointerup=bar.onpointercancel=bar.onlostpointercapture=e=>{
+ if(start===null||!e.isPrimary)return
+ let dismiss=e.type==='pointerup'&&e.clientY-start>=24
+ start=null;bar.style.translate='';bar.style.opacity=''
+ if(dismiss){skip=true;hide()}else timer()
+ }
+ bar.onclick=e=>{if(skip&&e.detail){e.preventDefault();e.stopPropagation();skip=false}}
+ bar.querySelector('button').onclick=e=>{
+ if(skip&&e.detail)return
+ hide();if(journal.at(-1)!==entry)return;let n=page;undo();go(n)
+ }
 }
 function degreeCard(){
  if(!canReview())return
@@ -1133,7 +1202,7 @@ function celebrate(i){
  let prior=JSON.parse(journal.at(-1).data);if(!prior.grades.some(x=>x.s===r.s&&!x.off&&openRow(x)))return
  let box=$('#notice')
  clearTimeout(flashTimer);box.hidden=false;box.innerHTML=`<b>${r.s} семестр закрыт!</b><div class=row><button class=link onclick="undo();go(page)">Отменить</button></div>`
- flashTimer=setTimeout(()=>box.hidden=true,7000)
+ showNotice(box)
 }
 
 function board(s,homePage=false){
@@ -1199,10 +1268,10 @@ function home(){
  let hot=work().filter(t=>!closedWork(t)&&pinned(t.i))
  let blocks={
  0:()=>`<div class=row><h2 style="text-transform:capitalize">${date(day).toLocaleString('ru',{month:'long'})}</h2>${day===today()?'':'<button class=link onclick="day=today();go(0)">Сегодня</button>'}<button class=round aria-label="Календарь" onclick="go(2)">${icon(2)}</button></div>`+days(),
- 2:()=>hot.length?'<h2>В приоритете</h2>'+cards(hot):'',
+ 2:()=>priorityPanel(hot),
  3:tasksView,4:()=>board(stats(),true),6:datesAhead}
  let content=db.order.map(i=>blocks[i]?.()||'').join('')
- return reminder()+(content||'<button class=empty onclick="edit()">Настроить главную</button>')
+ return degreeEntry(true)+reminder()+(content||'<button class=empty onclick="edit()">Настроить главную</button>')
 }
 function normalizeStart(){
  db.order=[...new Set(db.order.map(i=>i===1?6:i).filter(i=>names[i]))]
@@ -1381,7 +1450,7 @@ function applyPlan(i){editingPlan=false;sim={...comparePlans[i]};mode=0;clearFil
 let mine=[]
 function scenarios(){comparePlans=[];return `<h2>Прогноз</h2><section class="list compare">${scenario('Все оставшиеся на 5',complete(),'filter')}${mine.map(x=>scenario(x.label,x.p)).join('')}</section><button class=cta onclick="mode=0;editingPlan=true;clearFilters();report()">Настроить в ведомости</button><small>Прогноз не меняет зачётку. Сценарии хранятся до конца сеанса или изменения оценок.</small>`}
 function remember(){let n=prompt('Название варианта');if(n?.trim()){mine=[...mine.slice(-2),{label:n,p:{...sim}}];report()}}
-const release='1.5.2',changes='Закрепляй предметы целиком, сохраняй ссылки и планируй дела без даты. В календаре видны типы сдач, а прогноз можно изменить прямо в ведомости.'
+const release='1.5.3',changes='Выбирай приоритеты прямо на главной. В «Дипломе» видны итоги обучения и оставшиеся сдачи. Плашки можно смахивать вниз.'
 let slots=[null,null],sourceSim,pendingUpdate='',postponed=''
 function modal(html){
  let b=$('#extra');b.innerHTML='<button class="link" style="float:right" onclick="this.closest(\'dialog\').close()">Закрыть</button>'+html
@@ -1499,7 +1568,7 @@ function offlineStatus(){
  worker.postMessage('offline-status',[channel.port2])
 }
 function about(){
- $('main').innerHTML=`<button class=link onclick="go(4)">‹ Профиль</button><h1>О приложении</h1><section><b>Диплом · ${release}</b><button class=cta onclick="checkVersion(true)">Проверить обновления</button><small id=checkStatus></small><small id=offlineState role=status></small><button class=link onclick="guide()">Пройти обучение ›</button><h2>Что нового</h2><p>${changes}</p><details class=more><summary>История обновлений</summary><p><b>1.5.0</b><br>Групповой перенос и завершение просроченных дел.</p><p><b>1.4.2</b><br>Единый PDF для просмотра и сохранения.</p><p><b>1.4.1</b><br>Зачётные единицы и часы в импорте и приложении к диплому.</p><p><b>1.4.0</b><br>Проверка зачётки, накопительный график и автокопии.</p><p><b>1.3.8</b><br>ГИА в зачётке и подсказки для разных целей.</p><p><b>1.3.7</b><br>Золотая рамка ГИА в ведомости.</p><p><b>1.3.6</b><br>Курсовые объединены в ведомости и статистике.</p><p><b>1.3.5</b><br>Фильтры ведомости собраны в одном меню.</p><p><b>1.3.4</b><br>В ведомость и печать добавлены обычные зачёты.</p><p><b>1.3.3</b><br>Убраны лишние подсказки.</p><p><b>1.3.2</b><br>Рекомендации по личной цели.</p><p><b>1.3.1</b><br>Единая карточка итогов семестра и подсказки в зачётке.</p><p><b>1.3.0</b><br>Личная цель, режим сессии, итоги и сравнение сценариев.</p><p><b>1.2.2</b><br>Обновлены уведомления и переносы названий.</p><p><b>1.2.1</b><br>Кнопка «Сегодня» возвращает к текущей дате на главной.</p><p><b>1.2.0</b><br>Ручной выбор исправлений, точный средний балл, просмотр резервных копий и очистка корзины.</p></details></section>`;scrollTo(0,0)
+ $('main').innerHTML=`<button class=link onclick="go(4)">‹ Профиль</button><h1>О приложении</h1><section><b>Диплом · ${release}</b><button class=cta onclick="checkVersion(true)">Проверить обновления</button><small id=checkStatus></small><small id=offlineState role=status></small><h2>Что нового</h2><p>${changes}</p><details class=more><summary>История обновлений</summary><p><b>1.5.0</b><br>Групповой перенос и завершение просроченных дел.</p><p><b>1.4.2</b><br>Единый PDF для просмотра и сохранения.</p><p><b>1.4.1</b><br>Зачётные единицы и часы в импорте и приложении к диплому.</p><p><b>1.4.0</b><br>Проверка зачётки, накопительный график и автокопии.</p><p><b>1.3.8</b><br>ГИА в зачётке и подсказки для разных целей.</p><p><b>1.3.7</b><br>Золотая рамка ГИА в ведомости.</p><p><b>1.3.6</b><br>Курсовые объединены в ведомости и статистике.</p><p><b>1.3.5</b><br>Фильтры ведомости собраны в одном меню.</p><p><b>1.3.4</b><br>В ведомость и печать добавлены обычные зачёты.</p><p><b>1.3.3</b><br>Убраны лишние подсказки.</p><p><b>1.3.2</b><br>Рекомендации по личной цели.</p><p><b>1.3.1</b><br>Единая карточка итогов семестра и подсказки в зачётке.</p><p><b>1.3.0</b><br>Личная цель, режим сессии, итоги и сравнение сценариев.</p><p><b>1.2.2</b><br>Обновлены уведомления и переносы названий.</p><p><b>1.2.1</b><br>Кнопка «Сегодня» возвращает к текущей дате на главной.</p><p><b>1.2.0</b><br>Ручной выбор исправлений, точный средний балл, просмотр резервных копий и очистка корзины.</p></details></section>`;scrollTo(0,0)
  offlineStatus()
 }
 async function checkVersion(manual=false){
@@ -1564,20 +1633,19 @@ function report(){if(page!==5){go(5);return}$('main').innerHTML=diploma()}
 function diploma(){
  let st=stats(sim),active=Object.keys(sim).length
  return `<div class=row><h1>Диплом</h1><button class=round aria-label="Печать полной ведомости" onclick="printPage('final')">${glyph('print')}</button></div>${active?'<button class=link onclick="sim={};previewId=-1;report()">Сбросить прогноз</button>':''}
- ${board(st)}<div class="segments slimTabs">${['Ведомость','Исправления','','Статистика'].map((t,i)=>!t?'':`<button aria-pressed="${mode===i}" onclick="reportTab(${i})">${t}</button>`).join('')}</div>
+ ${board(st)}${degreeEntry()}<div class="segments slimTabs">${['Ведомость','Исправления','','Статистика'].map((t,i)=>!t?'':`<button aria-pressed="${mode===i}" onclick="reportTab(${i})">${t}</button>`).join('')}</div>
  ${mode===0?'<button class=link id=plans onclick="reportTab(2)">Сценарии прогноза ›</button>':''}${[sheet,retakes,scenarios,charts][mode]()}
  `
 }
 function charts(){
  let a=rows().filter(r=>r.k!=='З'&&!r.excluded&&r.g!=='-'),s=stats(),d=s.a.filter(f=>f.v)
- return `${canReview()?'<button class=cta onclick="reviewDegree()">Итоги обучения ›</button>':''}${graph(a,d)}<details ${db.goal?"hidden":""} class=more><summary>Путь к цели</summary><small>Сколько из необходимых ${s.quota} пятёрок было закрыто к концу каждого семестра по текущим оценкам.</small><section>${Array.from({length:8},(_,i)=>{let n=d.filter(f=>f.v===5&&f.rs.every(r=>r.s<=i+1)).length;return `<div class=bar><span>${i+1} сем.</span><div class=rail><i style="width:${Math.min(100,n*100/(s.quota||1))}%"></i></div><b>${i+1<=db.semester||a.some(r=>r.s===i+1)?n:'—'}</b></div>`}).join('')}</section></details>`
+ return `${graph(a,d)}<details ${db.goal?"hidden":""} class=more><summary>Путь к цели</summary><small>Сколько из необходимых ${s.quota} пятёрок было закрыто к концу каждого семестра по текущим оценкам.</small><section>${Array.from({length:8},(_,i)=>{let n=d.filter(f=>f.v===5&&f.rs.every(r=>r.s<=i+1)).length;return `<div class=bar><span>${i+1} сем.</span><div class=rail><i style="width:${Math.min(100,n*100/(s.quota||1))}%"></i></div><b>${i+1<=db.semester||a.some(r=>r.s===i+1)?n:'—'}</b></div>`}).join('')}</section></details>`
 }
 function notifyUndo(msg){
  if(lesson||!journal.length)return
  let bar=$('#notice'),entry=journal.at(-1)
  clearTimeout(flashTimer);bar.hidden=false;bar.innerHTML=esc(msg)+'<button class=link>Отменить</button>'
- bar.querySelector('button').onclick=()=>{bar.hidden=true;if(entry!==journal.at(-1))return;let n=page;undo();go(n)}
- flashTimer=setTimeout(()=>bar.hidden=true,5500)
+ showNotice(bar)
 }
 function trash(){
  let entries=[]
@@ -1647,7 +1715,7 @@ function gestures(){
  block=false
  if(lesson||e.button!==0||$('dialog[open]'))return
  let el=e.target,u=el.closest('.unit'),h=el.closest('.handle')
- if(el.closest('.tools'))return
+ if(el.closest('.tools,#notice'))return
  if(opened&&opened!==u)openTools(opened,0)
  if(!h&&(el.closest('input[type=range],select,textarea,input:not([type=checkbox]),a,[contenteditable],#notice')||e.clientX<16||e.clientX>innerWidth-16))return
  if(!u&&!h&&(!tabOrder.includes(page)||!el.closest('article')))return
@@ -1719,7 +1787,7 @@ return `<svg aria-hidden=true viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
 function pref(k,t,fn,h=''){return `<button onclick="${fn}">${typeof k==='number'?icon(k):glyph(k)}<span class=grow>${t}${h?'<small>'+h+'</small>':''}</span></button>`}
 function profile(){return `<div class=row><h1>Профиль</h1><button class=round id=shareBtn aria-label="Поделиться" onclick="sendLink()">${glyph('share')}</button></div>
 <section class="panel user">${cad(5)}<div><button onclick="let n=prompt('Имя',db.name||'');if(n!==null){db.name=n.trim();save();go(4)}">${esc(db.name||'Мой профиль')} ${glyph('pen')}</button><p>СПбГАСУ · ПГС</p><select aria-label="Семестр" onchange="term=book=db.semester=+this.value;save();go(4)">${sem(db.semester)}</select></div></section>
-<h2>Настройки</h2><section class="list prefs">${pref('down','Импорт оценок','importPage()')+pref('cup','Моя цель','preferences()',goals[db.goal||0])+pref('paint','Оформление','appearance()').replace('</button>','<em>'+skinNames[activeSkin()]+'</em></button>')+pref('filter','Главный экран','edit()')}</section>
+<h2>Настройки</h2><section class="list prefs">${pref('down','Импорт оценок','importPage()')+pref('cup','Моя цель','preferences()',goals[db.goal||0])+pref('paint','Оформление','appearance()').replace('</button>','<em>'+skinNames[activeSkin()]+'</em></button>')+pref('filter','Главный экран','edit()')+pref(7,'Частые вопросы','faq()')}</section>
 <h2>Мои данные</h2><section class="list prefs">${pref('box','Резервная копия','copyPage()','Данные хранятся на устройстве')+pref('history','История и отмена','historyView()')+pref('trash','Корзина','trash()')}</section><section class="list prefs">${pref('box','О приложении','about()',release)}</section>${installInfo()}`}
 const skinNames=['Светлая','Тёмная','Зимняя','Шалфей']
 function appearance(){let i=activeSkin()
@@ -1751,7 +1819,7 @@ if(!checkpoint('восстановления'))return
 resetState();db={...next,grades:g};if(full&&Array.isArray(x.work))db.work=x.work.filter(t=>typeof t.n==='string'&&typeof t.t==='string'&&Number.isInteger(t.s)).map(t=>({wid:typeof t.wid==='string'?t.wid:undefined,n:t.n,t:t.t,s:t.s,p:Math.min(100,Math.max(0,+t.p||0)),d:/^\d{4}-\d\d-\d\d$/.test(t.d)?String(t.d):'',note:String(t.note||''),memo:typeof t.memo==='string'?t.memo.slice(0,3000):'',pin:!!t.pin,before:Math.min(99,Math.max(0,+t.before||0)),local:!!t.local,removed:!!t.removed}));initWork();term=db.semester;lock=false;book=db.semester;sim={};theme(false);backupProgress(0);go(0)}}catch{alert('Проверь формат копии. Нужен JSON приложения «Диплом».')}}
 function move(k,d){let a=db.order,i=a.indexOf(k);if(!d){if(i<0){a.push(k)}else if(a.length>1)a.splice(i,1)}else{a.splice(i,1);a.splice(i+d,0,k)}save();edit()}
 function edit(){let a=db.order,row=k=>{let i=a.indexOf(k);return `<div class="row sort"><button onclick="move(${k},0)">${i<0?'＋':'−'}</button><b class=grow>${names[k]}</b>${i<0?'':`<button ${i?'':'disabled'} onclick="move(${k},-1)">↑</button><button ${i===a.length-1?'disabled':''} onclick="move(${k},1)">↓</button>`}</div>`}
-$('main').innerHTML=`<div class=row><h2>Настроить главную</h2><button class=link onclick="go(0)">Готово</button></div><section class=list>${a.map(row).join('')}</section><h2>Можно добавить</h2>${names.map((_,k)=>!_||a.includes(k)?'':row(k)).join('')}<button class=link onclick="db.order=[4,0,2,3];save();edit()">Вернуть исходный вид</button>`}
+$('main').innerHTML=`<div class=row><h2>Настроить главную</h2><button class=link onclick="go(0)">Готово</button></div><section class=list>${a.map(row).join('')}</section>${names.some((x,k)=>x&&!a.includes(k))?'<h2>Можно добавить</h2>':''}${names.map((_,k)=>!_||a.includes(k)?'':row(k)).join('')}<button class=link onclick="db.order=[4,0,2,3];save();edit()">Вернуть исходный вид</button>`}
 let previousAvg=null
 function tweenScore(){
  let el=$('main .avgBtn strong'),prev=previousAvg;previousAvg=null
