@@ -459,6 +459,28 @@ body .giaDate{padding:10px 12px;border:1px solid #c58a27;border-radius:12px;marg
 body.larger article :is(.subject summary b,.discipline>b,.final b,.priority b,.tick,.item .grow b,.prefs .grow){font-size:19px;line-height:1.28;overflow-wrap:anywhere}
 body.larger article :is(.subject small,.discipline .row button.grow,.item small,.final small,.prefs small),body.larger dialog :is(label,small){font-size:16px;line-height:1.35}
 body.larger .subject summary output,body.larger .priority .item>b:last-child{font-size:16px}
+
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body main .toggle,body main .toggle>span{font-size:15px;line-height:1.28;font-weight:600;letter-spacing:normal}
+body main .toggle{padding:12px 0;margin:0;gap:12px}
+body main .toggle small{font-size:13px;font-weight:400;line-height:1.35;margin-top:3px}
+body .displayMore{margin-top:14px;border-top:1px solid var(--l)}
+body .displayMore summary{font-size:15px;padding:14px 0;font-weight:600}
+body .sizePick{font-size:15px;color:var(--i);font-weight:600}
+#resultBox .dismissGrade{position:absolute;top:6px;right:6px;width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;background:transparent;color:var(--i);z-index:3}
+.dismissGrade span{display:grid;place-items:center;background:var(--s);border-radius:50%;width:28px;height:28px;font:21px/1 Arial}
+#resultBox:has(.dismissGrade)>small:first-of-type{display:block;padding-right:36px;min-height:24px}
+@media screen and (orientation:landscape) and (min-width:520px) and (max-height:540px){
+ body:not(.larger){font-size:14px}
+ body article main h1,body article main .row h1,body article header .logo{font-size:22px;letter-spacing:-.6px}
+ body article main h2,body article main .row h2,body dialog h2{font-size:17px!important;letter-spacing:-.3px}
+ body:not(.larger) article main :is(.subject summary b,.discipline>b,.final b,.priority b,.tick,.item .grow b,.prefs .grow,.panel,.item,.link,.cta,.unit b,.subject summary output),body:not(.larger) dialog :is(.cta,p){font-size:15px;line-height:1.25}
+ body:not(.larger) article main :is(.subject small,.panel small,.panel footer,.item small,.final small,.prefs small,.days button,.toggle small),body:not(.larger) dialog small{font-size:12px}
+ body article main .panel :is(strong,output),body article main .panel.front strong{font-size:31px}
+ body article main .panel.front>button,body main .toggle>span{font-size:14px}
+ body article main .days button b{font-size:16px}
+ body article main .user button{font-size:18px}
+}
 </style><div id=paper></div><meta name=apple-mobile-web-app-capable content=yes>
 <div id=splash aria-hidden=true><img alt="" src="./192.png"></div><dialog id=extra></dialog><dialog id=planner></dialog><dialog id=intro></dialog><dialog id=resultBox></dialog><dialog id=dates aria-label="Выбор даты"></dialog><div id=weather aria-hidden=true></div><div id=notice hidden role=status></div><article><header><div class=logo></div><span class=frost aria-hidden=true>🎁 ⛄</span><button hidden class=round style="margin-left:auto" aria-label="Сменить тему" onclick="theme()"></button><button id=adjust class=round style="order:2" aria-label="Настроить главную" onclick="edit()"><svg viewBox="0 0 24 24"><path d="M2 6H22M2 12H22M2 18H22"/><g fill="var(--s)"><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></g></svg></button></header><aside id=updateBar role=status aria-live=polite hidden></aside><div id=warn></div><main></main></article>
 <script>
@@ -521,11 +543,10 @@ function restoreDay(j){
 }
 function styleControls(){
  return `<section><b>Цвет акцента</b><div class=swatches>${['По теме','Индиго','Слива','Терракота'].map((x,i)=>`<button aria-pressed="${(db.accent||0)===i}" onclick="db.accent=${i};theme();appearance()"><i style="background:${['var(--b)','#5965be','#985589','#b4532d'][i]}"></i>${x}</button>`).join('')}</div>
- <label class=toggle><span>Масштабирование жестами<small>Разрешить приближение двумя пальцами</small></span><input type=checkbox role=switch ${db.allowZoom?"checked":""} onchange="db.allowZoom=this.checked;theme()"></label>
+ <label class=sizePick>Размер текста<select onchange="db.larger=this.value==='large';db.compact=this.value==='small';theme()"><option value=small ${db.compact?'selected':''}>Компактный</option><option value=normal ${!db.compact&&!db.larger?'selected':''}>Обычный</option><option value=large ${db.larger?'selected':''}>Крупный</option></select></label>
+ <details class="more displayMore"><summary>Дополнительно</summary> <label class=toggle><span>Увеличение двумя пальцами</span><input type=checkbox role=switch ${db.allowZoom?"checked":""} onchange="db.allowZoom=this.checked;theme()"></label>
  <label class=toggle><span>Скрыть закрытые семестры<small>В учёбе и зачётке. Текущий останется.</small></span><input type=checkbox role=switch ${db.hideTerms?'checked':''} onchange="db.hideTerms=this.checked;save()"></label>
- <label class=toggle><span>Крупный текст<small>Названия предметов, задачи и подписи</small></span><input type=checkbox role=switch ${db.larger?'checked':''} onchange="db.larger=this.checked;if(this.checked)db.compact=false;theme();appearance()"></label>
- <label class=toggle><span>Больше предметов на экране<small>Уменьшает отступы между строками и размер названий в учёбе, зачётке и ведомости.</small></span><input type=checkbox role=switch ${db.compact?'checked':''} onchange="db.compact=this.checked;if(this.checked)db.larger=false;theme();appearance()"></label>
- </section>`
+</details> </section>`
 }
 let chartMode=0
 function cumulative(){
@@ -826,12 +847,7 @@ function degreeEntry(home=false){
 }
 function reviewDegree(){
  if(canReview())return degreeCard()
- const all=rows(),missing=all.filter(openRow).sort((a,b)=>a.s-b.s),gia=all.some(r=>r.k==='В')
- modal(`<h2>Итоги обучения</h2><p>Финальная карточка откроется после всех сдач, включая обычные зачёты и ГИА. Прогнозы не учитываются.</p><button class=link onclick="this.closest('dialog').close();go(3);issues()">Проверить зачётку и план ›</button>
- ${!gia?'<button class=item onclick="document.querySelector(\'#extra\').close();book=8;go(3);newWork(-1,true);document.querySelector(\'#planner form\').elements.kind.value=\'В\';switchKind(document.querySelector(\'#planner form\'))">Добавить ГИА в 8 семестр ›</button>':''}
- ${!stats().count&&!missing.length?'<p>Нет итоговых оценок. Проверь, какие предметы учитываются в дипломе.</p>':''}
- ${missing.length?'<b>Не закрыто · '+missing.length+'</b>':''}
- ${missing.map(r=>`<button class=item onclick="$('#extra').close();book=${r.s};go(3);detail(${r.i})"><span class=grow>${esc(r.n)}<small>${r.s} сем. · ${kinds[r.k]}</small></span><span>${r.g==='2'?'Пересдача':r.k==='З'?'Зачёт':'Оценка'} ›</span></button>`).join('')}`)
+ issues(true)
 }
 function faq(){
  $('main').innerHTML=`<button class=link onclick="go(4)">‹ Профиль</button><h1>Обучение и вопросы</h1>
@@ -845,10 +861,10 @@ function faq(){
  <details class=more><summary>Почему 100% ещё не означает сдачу?</summary><p>Процент показывает готовность работы. После сдачи открой предмет в «Учёбе» и внеси оценку или зачёт.</p></details>
  <details class=more><summary>Как изменить главную?</summary><p>Нажми на ползунки вверху главной. Кнопки ＋ и − меняют состав блоков, стрелки — порядок.</p><button class=link onclick="edit()">Настроить главную ›</button></details>
  <details class=more><summary>Как оставить задачу без даты?</summary><p>В форме задачи нажми на дату → «Без даты» → «Применить». Такие дела хранятся под списком на день и не становятся просроченными.</p></details>
- <details class=more><summary>Как отменить изменение?</summary><p>Нажми «Отменить» на плашке. Если она уже исчезла, открой историю в профиле. Смахивание вниз только скрывает плашку.</p><button class=link onclick="historyView()">История и отмена ›</button></details>
+ <details class=more><summary>Как отменить изменение?</summary><p>Нажми «Отменить» на плашке. Если она уже исчезла, открой «Профиль» → «Восстановление» → «История и отмена». Смахивание вниз только скрывает плашку.</p><button class=link onclick="historyView()">История и отмена ›</button></details>
  <details class=more><summary>Почему оценок в дипломе меньше?</summary><p>Обычные зачёты видны в ведомости и не влияют на средний балл. Несколько оценок по дисциплине могут дать один итог. Нажми на строку со стрелкой, чтобы увидеть расчёт. Курсовые и практики учитываются отдельно.</p><button class=link onclick="go(5);reportTab(0)">Открыть ведомость ›</button></details>
  <details class=more><summary>Прогноз меняет мои оценки?</summary><p>Нет. Прогноз действует только в разделе «Диплом». Нажми «Сбросить прогноз», чтобы вернуться к фактическому баллу.</p></details>
- <details class=more><summary>Как сохранить данные при смене телефона?</summary><p>Открой «Профиль» → «Резервная копия». Сохрани файл и загрузи его в том же разделе на новом устройстве. По ссылке на приложение личные данные не передаются.</p><button class=link onclick="copyPage()">Резервная копия ›</button></details></div>`
+ <details class=more><summary>Как сохранить данные при смене телефона?</summary><p>Открой «Профиль» → «Восстановление». Сохрани файл и загрузи его в том же разделе на новом устройстве. По ссылке на приложение личные данные не передаются.</p><button class=link onclick="copyPage()">Резервная копия ›</button></details></div>`
  scrollTo(0,0)
 }
 function showNotice(bar){
@@ -1030,7 +1046,7 @@ let lesson=null
 function guide(){
  if(lesson)return
  $('#notice').hidden=true;endGuide()
- lesson={db,term,book,sim,page,mode,expanded,hideDone,day,needle,last,query,filterKind,filterSem,sortBy,comparePlans,editingPlan,previewId,sourceSim,step:0}
+ lesson={db,term,book,sim,page,mode,expanded,hideDone,day,needle,last,query,filterKind,filterSem,sortBy,comparePlans,editingPlan,previewId,sourceSim,proposals,step:0}
  db={...structuredClone(db),semester:7,grades:[{s:6,n:'Механика',g:'5',k:'Д'},{s:8,n:'Защита ВКР',g:'-',k:'В'}],work:[],tasks:[],order:[2,0,3,4]}
  term=book=7;sim={};mode=0;last=null;expanded=new Set();hideDone=editingPlan=false;previewId=-1;day=today();clearFilters();initWork()
  document.body.classList.add('learning');go(0);teach()
@@ -1040,9 +1056,9 @@ function finishLesson(done=false){
  document.querySelectorAll('dialog[open]').forEach(x=>x.close())
  document.body.classList.remove('learning')
  document.querySelectorAll('.coach').forEach(x=>x.remove())
- ;({db,term,book,sim,page,mode,expanded,hideDone,day,needle,last,query,filterKind,filterSem,sortBy,comparePlans,editingPlan,previewId,sourceSim}=lesson)
+ ;({db,term,book,sim,page,mode,expanded,hideDone,day,needle,last,query,filterKind,filterSem,sortBy,comparePlans,editingPlan,previewId,sourceSim,proposals}=lesson)
  lesson=null;go(page)
- if(done){let b=$('#intro');b.innerHTML=`<div class=welcomeLogo>${icon(7)} Диплом</div><h2>Теперь твоя очередь!</h2><p>Пример с механикой удалён. Начни со своей зачётки или перенеси оценки со скриншотов через JSON.</p><p>Удачи на сессии!</p><button class=cta onclick="this.closest('dialog').close();go(3)">Открыть зачётку</button><button class=link onclick="this.closest('dialog').close();go(4);importPage()">Импорт оценок</button><button class=link onclick="this.closest('dialog').close();go(0)">На главную</button>`;b.showModal()}
+ if(done){let b=$('#intro');b.innerHTML=`<div class=welcomeLogo>${icon(7)} Диплом</div><h2>Теперь твоя очередь!</h2><p>Учебные оценки удалены. Импорт доступен в профиле. Там же можно настроить главную и сохранить копию. В «Дипломе» попробуй прогноз — он не изменит зачётку.</p><p>Удачи на сессии!</p><button class=cta onclick="this.closest('dialog').close();go(3)">Открыть зачётку</button><button class=link onclick="this.closest('dialog').close();go(4);importPage()">Импорт оценок</button><button class=link onclick="this.closest('dialog').close();go(0)">На главную</button>`;b.showModal()}
 }
 function teach(){
  if(!lesson)return
@@ -1062,7 +1078,12 @@ function teach(){
  ['nav button:nth-child(4)','Открой «Зачётку». Проверим, сохранилась ли четвёрка.'],
  ['nav button:nth-child(3)','За экзамен стоит 4. В прошлом семестре была 5. Открой «Диплом» и сравни итог.'],
  ['#items .why summary','Нажми на механику со стрелкой. Так можно проверить расчёт по нескольким оценкам.'],
- ['#items .why p','Средний балл за два семестра — 4,50. В диплом идёт 5. В «Итогах обучения» можно проверить, что осталось сдать.']
+ ['nav button:nth-child(5)','Средний балл за два семестра — 4,50. В диплом идёт 5. Перейди в «Профиль», чтобы попробовать импорт.'],
+ ['.prefs button[onclick="importPage()"]','Открой «Импорт оценок». Так можно перенести сразу несколько семестров.'],
+ ['#copyBtn','Обычно здесь копируют запрос для ИИ. Нажми кнопку примера. Буфер обмена останется без изменений.'],
+ ['#sampleJSON','Отправь запрос и снимки зачётки в ИИ. Оставь номер семестра, предметы и результаты, скрой ФИО. Полученный JSON сохрани в «Файлы». Открой учебный файл.'],
+ ['#review .cta','Сверь семестр, предмет и оценку. Совпадения скрыты. Нажми «Записать после сверки» — это учебные данные.'],
+ ['.discipline + .discipline','Физика появилась в зачётке. Свою ведомость можно проверить через «Проверку зачётки», а из «Диплома» сохранить PDF.']
  ]
  let i=lesson.step,end=i===steps.length-1
  if(i===2||i===4){
@@ -1072,11 +1093,11 @@ function teach(){
  let [sel,msg]=steps[i],target=$(sel)
  let host=$('dialog[open]')||document.body
  if(!target){finishLesson();faq();return}
- let title=i<3?'Предмет':i<5?'Задача':i<8?'Приоритет':i<11?'Сдача':i<13?'Зачётка':'Диплом'
+ let title=i<3?'Предмет':i<5?'Задача':i<8?'Приоритет':i<11?'Сдача':i<13?'Зачётка':i===13?'Диплом':'Импорт'
  host.insertAdjacentHTML(host===document.body?'beforeend':'afterbegin',`<aside class=coach aria-live=polite><div class=row><b>${title} · ${i+1} из ${steps.length}</b>${end?'':'<button type=button class=link onclick="finishLesson()">Пропустить</button>'}</div><progress max=${steps.length} value=${i+1}></progress>${msg}${end?'<button class=cta onclick="finishLesson(true)">Завершить обучение</button>':''}</aside>`)
  target.classList.add('spot')
  if(!target.closest('nav'))target.scrollIntoView({block:'center',behavior:'instant'})
- if(i===12){let row=$('.discipline');row.classList.add('demoMark');row.scrollIntoView({block:'center',behavior:'instant'})}
+ if(i===14)$('#items .why p').scrollIntoView({block:'center'});if(i===12||end){let row=end?target:$('.discipline');row.classList.add('demoMark');row.scrollIntoView({block:'center',behavior:'instant'})}
  if(end)return
  target.addEventListener('click',()=>{let current=lesson;setTimeout(()=>{
  if(!lesson||current!==lesson||lesson.step!==i)return
@@ -1116,7 +1137,18 @@ function promptMode(template){
  $('#copyBtn').textContent='Скопировать промпт'
  $('#tip').textContent=template?'В файле будут только предметы и их объём.':'В промпте есть названия предметов, без твоих оценок и задач.'
 }
+function demoCopy(){$('#copyBtn').textContent='Пример запроса готов';$('#sampleJSON').hidden=false}
+function demoImport(){
+ if(!lesson)return
+ db.grades.push({s:7,n:'Физика',k:'Э',g:'-'})
+ showResults(decodeGrades({extra:[{semester:7,name:'Физика',kind:'Э',grade:5}]}))
+ $('#review small').textContent='Учебный файл · 1 новая оценка'
+}
 function importPage(){
+ if(lesson){
+ $('main').innerHTML='<h1>Импорт оценок</h1><section class=how><b>1. Запрос для ИИ</b><p>Перенеси оценки с изображений в файл JSON. Сохрани семестры, виды контроля, часы и зачётные единицы.</p><button class=cta id=copyBtn onclick="demoCopy()">Попробовать копирование</button></section><button hidden class=cta id=sampleJSON onclick="demoImport()">Открыть учебный JSON</button><div id=review></div>'
+ scrollTo(0,0);return
+ }
  $('main').innerHTML=`<button class=link onclick="go(4)">‹ Профиль</button><h1>Импорт оценок</h1>
  <section class=how><b>1. Скопируй промпт</b><label>Что перенести<select onchange="promptMode(this.value==='plan')"><option value="grades">Мои оценки</option><option value="plan">Учебный план без оценок</option></select></label>
  <button id=copyBtn class=cta onclick="copyPrompt()">Скопировать промпт</button><small id=tip>В промпте есть названия предметов, без твоих оценок и задач.</small>
@@ -1222,8 +1254,8 @@ function theme(){document.body.classList.toggle("larger",!!db.larger);document.b
 function applyResults(){
  let a=proposals.map((x,j)=>[x.target||($('#take'+j).checked?{...x.r,g:'-',excluded:x.r.k!=='З'&&!$('#count'+j)?.checked}:null),$('#res'+j).value,selectedVolume(x,j)]).filter(([r,g,v])=>r&&(g&&r.g!==g||v))
  if(!a.length)return alert('Нет новых данных')
- if(!confirm('Сохранить записи: '+a.length+'? Замен оценок: '+a.filter(([r,g])=>g&&r.g!=='-'&&r.g!==g).length+'. Обновлений объёма: '+a.filter(x=>x[2]).length))return
- if(!checkpoint('импорта'))return
+ if(!lesson&&!confirm('Сохранить записи: '+a.length+'? Замен оценок: '+a.filter(([r,g])=>g&&r.g!=='-'&&r.g!==g).length+'. Обновлений объёма: '+a.filter(x=>x[2]).length))return
+ if(!lesson&&!checkpoint('импорта'))return
  for(let [r] of a)if(r.i==null){
  let i=db.grades.findIndex(v=>sameCourse(v,r))
  if(i<0)i=db.grades.push({...r})-1
@@ -1246,8 +1278,8 @@ function finalAudit(){
  let remaining=rows().filter(openRow)
  return '<details class=more><summary>До выпуска · осталось сдач: '+remaining.length+'</summary>'+ (remaining.map(r=>'<button class=item onclick="book='+r.s+';go(3);detail('+r.i+')"><span class=grow>'+title(r)+'<small>'+r.s+' сем. · '+kinds[r.k]+(r.g==='2'?' · пересдача':'')+'</small></span>›</button>').join('')||'<p>Все внесённые сдачи закрыты.</p>')+'</details>'
 }
-function issues(){
- $('main').innerHTML=`<button class=link onclick="go(3)">‹ Зачётка</button><h1>Проверка зачётки</h1><small>Все семестры · ${rows().length} записей</small>${finalAudit()}${audit()}${extraAudit()}<details class=more><summary>Что проверяется?</summary><p>Проверяем пропуски за прошлые семестры, просроченные сдачи, работы без оценки, двойки и повторы. Экзамен и курсовая считаются отдельно.</p><p>Сверка с планом ПГС показывает возможные расхождения. Индивидуальный план может отличаться. Оценки меняешь только ты.</p></details>`
+function issues(fromDiploma=false){
+ $('main').innerHTML=`<button class=link onclick="go(${fromDiploma?5:3})">‹ ${fromDiploma?"Диплом":"Зачётка"}</button><h1>Проверка зачётки</h1>${fromDiploma?"<p>Итоги обучения откроются после всех сдач, включая зачёты и ГИА. Прогнозы не учитываются.</p>":""}<small>Все семестры · ${rows().length} записей</small>${finalAudit()}${audit()}${extraAudit()}<details class=more><summary>Что проверяется?</summary><p>Проверяем пропуски за прошлые семестры, просроченные сдачи, работы без оценки, двойки и повторы. Экзамен и курсовая считаются отдельно.</p><p>Сверка с планом ПГС показывает возможные расхождения. Индивидуальный план может отличаться. Оценки меняешь только ты.</p></details>`
  scrollTo(0,0)
 }
 const names=['Календарь',null,'В приоритете','Мои задачи','Средний балл',null,'Сроки сдачи']
@@ -1441,6 +1473,7 @@ function giaCounter(){
  const r=rows().filter(x=>x.k==='В'&&openRow(x)&&x.date&&x.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0]
  if(!r)return ''
  let n=Math.round((date(r.date)-date(today()))/86400000)
+ if(n>30)return ''
  let unit=n%100>=11&&n%100<=14?'дней':n%10===1?'день':n%10>=2&&n%10<=4?'дня':'дней'
  return '<button class="item giaDate" onclick="day=\''+r.date+'\';go(2)"><b>ГИА · '+short(r.date)+'</b><span>'+(n===0?'Сегодня':n===1?'Завтра':'Через '+n+' '+unit)+' ›</span></button>'
 }
@@ -1542,6 +1575,10 @@ function shade(t){return t.p===100?'#18956e':t.s===9?'#8955d8':t.t==='Экзам
 function hue(t){let h=0;for(let c of token(t.n))h=(h*31+c.charCodeAt(0))%359;return 'hsl('+h+' 65% '+(db.night?'68':'44')+'%)'}
 
 function mark(i,v){let t=db.work[i],r=db.grades[t.ref]
+ if(v&&t.p<100&&r&&openRow(r)&&!lesson){
+ const input=$('#task'+i+' .tick input');if(input)input.checked=false
+ askMark(i,true);return
+ }
  if(!v&&r&&!openRow(r)){
  if(!confirm('Снять готовность и убрать результат «'+(r.g==='з'?'Зачтено':r.g)+'» из зачётки?')){updateWork();return}
  r.g='-'}
@@ -1554,10 +1591,13 @@ function finishTask(i){
  let dy=positions.get(e.querySelector('summary b').textContent)-e.getBoundingClientRect().top
  if(dy)e.animate?.([{transform:'translateY('+dy+'px)'},{transform:'none'}],{duration:280,easing:'ease-out'})}
  if(t.p===100&&r&&openRow(r))askMark(i)}
-function askMark(i){let t=db.work[i],r=db.grades[t.ref];if(!r)return
+function askMark(i,pending=false){let t=db.work[i],r=db.grades[t.ref];if(!r)return
  let box=$('#resultBox')
- box.innerHTML=`<small>${esc(t.t)} · ${t.s} семестр</small><h2>${esc(t.n)}</h2><p>Какой результат?</p>${lesson?"":future(t.ref)}<div class=row>${(r.k==='З'?['з']:['5','4','3','2']).map(g=>`<button class=cta onclick="acceptMark(${i},'${g}')">${g==='з'?'Зачтено':g}</button>`).join('')}</div><button class=link onclick="this.closest('dialog').close()">${t.p===100?'Оценки пока нет':'Назад'}</button><small>${t.p===100?'Напоминание останется на главной до ввода результата.':'Положительная оценка автоматически завершит работу.'}</small>`
+ box.innerHTML=`${lesson?"":'<button type=button class=dismissGrade aria-label="Закрыть без изменений" onclick="this.closest(\'dialog\').close()"><span>×</span></button>'}<small>${esc(t.t)} · ${t.s} семестр</small><h2>${esc(t.n)}</h2><p>Какой результат?</p>${lesson?"":future(t.ref)}<div class=row>${(r.k==='З'?['з']:['5','4','3','2']).map(g=>`<button class=cta onclick="acceptMark(${i},'${g}')">${g==='з'?'Зачтено':g}</button>`).join('')}</div><button class=link onclick="this.closest('dialog').close();if(${pending})deferGrade(${i})">${(pending||t.p===100)?'Оценки пока нет':'Назад'}</button><small>${(pending||t.p===100)?'Напоминание останется на главной до ввода результата.':'Положительная оценка автоматически завершит работу.'}</small>`
  box.showModal()}
+function deferGrade(i){
+ let t=db.work[i];t.before=t.p;t.p=100;expanded.add(i);updateWork();notifyUndo('Готово · ждём оценку')
+}
 function writeGrade(j,g){if(!lesson&&typeof window!=="undefined"&&previousAvg==null)previousAvg=rawAvg(stats());let r=db.grades[j];r.g=g;for(let t of db.work.filter(x=>x.ref===j)){if(g==='2'){t.p=0}else if(g!=='-'){if(t.p<100)t.before=t.p;t.p=100}}sim={}}
 function acceptMark(i,g){writeGrade(db.work[i].ref,g);$('#resultBox').close();updateWork();notifyUndo('Оценка внесена');celebrate(db.work[i].ref)}
 
@@ -1624,10 +1664,10 @@ function undo(back=true){
  let a=back?journal:redo,b=back?redo:journal,x=a.pop();if(!x)return
  b.push({...x,data:JSON.stringify(db)});db=JSON.parse(x.data);snapshot=x.data;stamp=0;mine=[];last=null;book=term=db.semester;sim={};comparePlans=[];expanded.clear();theme(false);historyView()}
 function historyView(){
- $('main').innerHTML=`<button class=link onclick="go(page)">‹ Назад</button><h1>История</h1>${safety()}<small>Последние 25 изменений на этом устройстве. После отмены можно вернуть действие до следующего изменения.</small><div class=row><button class=link onclick="undo()" ${journal.length?'':'disabled'}>↶ Отменить</button><button class=link onclick="undo(false)" ${redo.length?'':'disabled'}>Повторить ↷</button></div>${journal.slice().reverse().map(x=>'<section>'+esc(x.label)+'<small>'+esc(x.when)+'</small></section>').join('')||'Пока нет изменений'}`;scrollTo(0,0)}
+ $('main').innerHTML=`<button class=link onclick="copyPage()">‹ Восстановление</button><h1>История</h1><small>Последние 25 изменений на этом устройстве. После отмены можно вернуть действие до следующего изменения.</small><div class=row><button class=link onclick="undo()" ${journal.length?'':'disabled'}>↶ Отменить</button><button class=link onclick="undo(false)" ${redo.length?'':'disabled'}>Повторить ↷</button></div>${journal.slice().reverse().map(x=>'<section>'+esc(x.label)+'<small>'+esc(x.when)+'</small></section>').join('')||'Пока нет изменений'}`;scrollTo(0,0)}
 function audit(){
  let seen=new Set(),problems=[]
- if(!rows().some(r=>r.k==='В'))problems.push('<button class=item onclick="book=8;go(3)"><span>В зачётке нет ГИА<small>Проверить выпускной семестр ›</small></span></button>')
+ if(!rows().some(r=>r.k==='В'))problems.push('<button class=item onclick="book=8;go(3);newWork(-1,true);document.querySelector(&quot;#planner form&quot;).elements.kind.value=&quot;В&quot;;switchKind(document.querySelector(&quot;#planner form&quot;))"><span>В зачётке нет ГИА<small>Добавить в 8 семестр ›</small></span></button>')
  for(let r of rows()){
  let code=[r.s,token(r.n),diplomaKind(r.k)].join('|'),why=[]
  if(seen.has(code))why.push('Возможный дубль');seen.add(code)
@@ -1645,12 +1685,12 @@ function choices(p={}){
  if(after>f.v)out.push({r,before:f.v,after,gain:after-f.v})}
  return out.sort((a,b)=>b.gain-a.gain||a.r.s-b.r.s)}
 
-function scenario(label,p,k="pen"){let st=stats(p);return `<button class=item onclick="applyPlan(${comparePlans.push(p)-1})">${glyph(k)}<span class=grow><b>${esc(label)}</b></span><strong>${st.avg}</strong> ›</button>`}
+
 function applyPlan(i){editingPlan=false;sim={...comparePlans[i]};mode=0;clearFilters();report();scrollTo(0,0)}
 let mine=[]
-function scenarios(){comparePlans=[];return `<h2>Прогноз</h2><section class="list compare">${scenario('Все оставшиеся на 5',complete(),'filter')}${mine.map(x=>scenario(x.label,x.p)).join('')}</section><button class=cta onclick="mode=0;editingPlan=true;clearFilters();report()">Настроить в ведомости</button><small>Прогноз не меняет зачётку. Сценарии хранятся до конца сеанса или изменения оценок.</small>`}
-function remember(){let n=prompt('Название варианта');if(n?.trim()){mine=[...mine.slice(-2),{label:n,p:{...sim}}];report()}}
-const release='1.5.7',changes='В календаре выделены дни с несколькими сдачами. При импорте видны только изменения. Добавлены проверка перед выпуском и автокопия перед обновлением.'
+
+
+const release='1.5.9',changes='Обучение теперь показывает импорт оценок на примере. Упростили прогноз, проверку зачётки и восстановление. Крестик отменяет случайное завершение работы.'
 let slots=[null,null],sourceSim,pendingUpdate='',postponed=''
 function modal(html){
  let b=$('#extra');b.innerHTML='<button class="link" style="position:relative;display:block;z-index:2;margin-left:auto;width:auto" onclick="this.closest(\'dialog\').close()">Закрыть</button>'+html
@@ -1820,7 +1860,7 @@ function sheetRows(){
  })
  if(!a.length)return `<p>Ничего не найдено</p><button class=link onclick="clearFilters();report()">Сбросить поиск и фильтры</button>`
  a.sort([(a,b)=>a.s-b.s,(a,b)=>a.n.localeCompare(b.n,'ru'),(a,b)=>rank(a)-rank(b),(a,b)=>rank(b)-rank(a),(a,b)=>diplomaKind(a.k).localeCompare(diplomaKind(b.k),'ru')][sortBy])
- return `<div class=row><h2>${filterKind==='З'?'Зачёты':'Итоги'} · ${a.length}</h2>${a.some(r=>r.rs.length)?`<button class=link onclick="previewId=-1;editingPlan=!editingPlan;report()">${editingPlan?'Готово':'Прогноз для всех'}</button>`:''}</div>`+a.map(r=>`<section class=${r.k==='В'?'"final gia"':'final'}>${r.k==='В'?giaLight:''}${r.m.filter(v=>v!=='-').length>=2?explain(r):finalLabel(r)}${r.missing.map(x=>`<button class=link onclick="detail(${x.i})">Внести зачёт · ${x.s} сем. ›</button>`).join('')}${r.rs.some(x=>sim[x.i])?'<small>Прогноз</small>':''}${r.m.filter(v=>v!=='-').length>=2&&inlinePlan(r)?`<button class=link onclick="toggleGrade(${r.i})">Прогноз ›</button>`:''}<div ${editingPlan||previewId===r.i&&!r.passOnly?'':'hidden'}>${previewId===r.i&&!editingPlan?'<small>Прогноз · зачётка не изменится</small>':''}${r.k==='В'?giaPlan(r):!r.passOnly&&!db.goal&&studyImpact(r)?'<p class=tip2>'+studyImpact(r)+'</p>':''}${r.rs.map(x=>`<div class=row><small>${x.s} сем. · ${diplomaKind(x.k)} · факт ${x.g}</small><select aria-label="Прогноз" class=score onchange="forecast(${x.i},this.value)">${(x.g==='-'?['-',5,4,3,2]:[x.g,...(x.k==='В'?[]:[5,4,3].filter(v=>v>+x.g))]).map(g=>opt(g,g,sim[x.i]||x.g)).join('')}</select><span class=paperOnly>${sim[x.i]||x.g}</span></div>`).join('')}</div></section>`).join('')}
+ return `<div class=row><h2>${filterKind==='З'?'Зачёты':'Итоги'} · ${a.length}</h2>${a.some(r=>r.rs.length)?`<button class=link onclick="previewId=-1;editingPlan=!editingPlan;report()">${editingPlan?'Готово':'Изменить прогноз'}</button>`:''}</div>`+a.map(r=>`<section class=${r.k==='В'?'"final gia"':'final'}>${r.k==='В'?giaLight:''}${r.m.filter(v=>v!=='-').length>=2?explain(r):finalLabel(r)}${r.missing.map(x=>`<button class=link onclick="detail(${x.i})">Внести зачёт · ${x.s} сем. ›</button>`).join('')}${r.rs.some(x=>sim[x.i])?'<small>Прогноз</small>':''}${r.m.filter(v=>v!=='-').length>=2&&inlinePlan(r)?`<button class=link onclick="toggleGrade(${r.i})">Прогноз ›</button>`:''}<div ${editingPlan||previewId===r.i&&!r.passOnly?'':'hidden'}>${previewId===r.i&&!editingPlan?'<small>Прогноз · зачётка не изменится</small>':''}${r.k==='В'?giaPlan(r):!r.passOnly&&!db.goal&&studyImpact(r)?'<p class=tip2>'+studyImpact(r)+'</p>':''}${r.rs.map(x=>`<div class=row><small>${x.s} сем. · ${diplomaKind(x.k)} · факт ${x.g}</small><select aria-label="Прогноз" class=score onchange="forecast(${x.i},this.value)">${(x.g==='-'?['-',5,4,3,2]:[x.g,...(x.k==='В'?[]:[5,4,3].filter(v=>v>+x.g))]).map(g=>opt(g,g,sim[x.i]||x.g)).join('')}</select><span class=paperOnly>${sim[x.i]||x.g}</span></div>`).join('')}</div></section>`).join('')}
 function sheet(){return `<div class=searchBox>${glyph('search')}<input type=search placeholder="Найти предмет" value="${esc(query)}" oninput="query=this.value;document.getElementById('items').innerHTML=sheetRows()"><button aria-label="Фильтры и сортировка" onclick="let x=this.parentNode.nextElementSibling;x.hidden=!x.hidden">${glyph('filter')}</button></div><div ${filterSem||filterKind||sortBy?'':'hidden'}><div class=row><select onchange="filterSem=+this.value;report()">${opt(0,'Все семестры',filterSem)+sem(filterSem)}</select><select onchange="filterKind=this.value;if(filterKind==='З'){editingPlan=false;if(sortBy>1)sortBy=0}report()">${opt('','Все виды',filterKind)+opt('graded','С оценкой',filterKind)+Object.keys(kinds).filter(k=>k!=='Р').map(k=>opt(k,k==='К'?'Курсовые работы':kinds[k],filterKind)).join('')}</select></div><select onchange="sortBy=+this.value;report()">${['По семестру','По названию','Сначала пробелы и низкие оценки','Сначала высокие оценки','По виду контроля'].slice(0,filterKind==='З'?2:5).map((t,i)=>opt(i,t,sortBy)).join('')}</select>${filterSem||filterKind||sortBy?'<button class=link onclick="clearFilters();report()">Сбросить фильтры и поиск</button>':''}</div>${editingPlan?'<button class=wide onclick="remember();reportTab(2)">Сохранить сценарий</button>':''}<div id=items>${sheetRows()}</div>`}
 function clearFilters(){query=filterKind='';filterSem=sortBy=0}
 function explain(f){
@@ -1829,13 +1869,13 @@ function explain(f){
  <p>${!f.v?'Расчёт появится после заполнения всех оценок.':f.m.length===1?'В диплом идёт эта оценка.':'('+f.m.join(' + ')+') / '+f.m.length+' = '+decimal(sum/f.m.length)+' → '+f.v}</p>
  <small>${special?kinds[f.k]+' учитывается отдельно.':'Оценки по дисциплине усредняются, половина округляется вверх. Зачёты без оценки пропускаются. Курсовые и практики идут отдельно.'}</small></details>`
 }
-function reportTab(i){previewId=-1;editingPlan=false;mode=i;report();scrollTo(0,0)}
+function reportTab(i){if(i===2)i=0;previewId=-1;editingPlan=false;mode=i;report();scrollTo(0,0)}
 function report(){if(page!==5){go(5);return}$('main').innerHTML=diploma()}
 function diploma(){
  let st=stats(sim),active=Object.keys(sim).length
  return `<div class=row><h1>Диплом</h1><button class=round aria-label="Печать полной ведомости" onclick="printPage('final')">${glyph('print')}</button></div>${active?'<button class=link onclick="sim={};previewId=-1;report()">Сбросить прогноз</button>':''}
  ${board(st)}${degreeEntry()}<div class="segments slimTabs">${['Ведомость','Исправления','','Статистика'].map((t,i)=>!t?'':`<button aria-pressed="${mode===i}" onclick="reportTab(${i})">${t}</button>`).join('')}</div>
- ${mode===0?'<button class=link id=plans onclick="reportTab(2)">Сценарии прогноза ›</button>':''}${[sheet,retakes,scenarios,charts][mode]()}
+ ${[sheet,retakes,sheet,charts][mode]()}
  `
 }
 function charts(){
@@ -1997,11 +2037,11 @@ function pref(k,t,fn,h=''){return `<button onclick="${fn}">${typeof k==='number'
 function profile(){return `<div class=row><h1>Профиль</h1><button class=round id=shareBtn aria-label="Поделиться" onclick="sendLink()">${glyph('share')}</button></div>
 <section class="panel user">${cad(5)}<div><button onclick="let n=prompt('Имя',db.name||'');if(n!==null){db.name=n.trim();save();go(4)}">${esc(db.name||'Мой профиль')} ${glyph('pen')}</button><p>СПбГАСУ · ПГС</p><select aria-label="Семестр" onchange="term=book=db.semester=+this.value;save();go(4)">${sem(db.semester)}</select></div></section>
 <h2>Настройки</h2><section class="list prefs">${pref('down','Импорт оценок','importPage()')+pref('cup','Моя цель','preferences()',goals[db.goal||0])+pref('paint','Оформление','appearance()').replace('</button>','<em>'+skinNames[activeSkin()]+'</em></button>')+pref('filter','Главный экран','edit()')+pref(7,'Обучение и вопросы','faq()')}</section>
-<h2>Мои данные</h2><section class="list prefs">${pref('box','Резервная копия','copyPage()','Данные хранятся на устройстве')+pref('history','История и отмена','historyView()')+pref('trash','Корзина','trash()')}</section><section class="list prefs">${pref('box','О приложении','about()',release)}</section>${installInfo()}`}
+<h2>Мои данные</h2><section class="list prefs">${pref('box','Восстановление','copyPage()','Резервные копии и история')+pref('trash','Корзина','trash()')}</section><section class="list prefs">${pref('box','О приложении','about()',release)}</section>${installInfo()}`}
 const skinNames=['Светлая','Тёмная','Зимняя','Шалфей']
 function appearance(){let i=activeSkin()
 $('main').innerHTML=`<div class=row><button class=back aria-label="Профиль" onclick="go(4)">‹</button><h1>Оформление</h1></div><h2>Тема приложения</h2><div class=samples>${skinNames.map((x,j)=>`<button aria-pressed="${i===j}" onclick="db.skin=${j};theme();appearance()"><span class=sample><span class=mini>4,78${cad(5)}</span><span class=sampleRow>МК</span><span class=sampleRow>Р</span></span>${x}</button>`).join('')}</div>
-<label class=toggle><span>Анимация<small>Настраивается отдельно для каждой темы</small></span><input type=checkbox role=switch ${moving(i)?'checked':''} onchange="setMotion(this.checked)"></label>${styleControls()}`;scrollTo(0,0)}
+<label class=toggle><span>Анимация<small>Отдельно для каждой темы</small></span><input type=checkbox role=switch ${moving(i)?'checked':''} onchange="setMotion(this.checked)"></label>${styleControls()}`;scrollTo(0,0)}
 function graph(a,d){
 let vals=cumulative(),target=chartMode||db.goal>=2?null:db.goal===1?db.target||4.5:4.75
 let lo=Math.min(4.5,target||5,Math.floor(Math.min(...vals.filter(Boolean))*10)/10),last=vals.map(Boolean).lastIndexOf(true),pts=vals.map((v,i)=>v?[47+i*264/7,24+94*(5-v)/(5-lo)]:null),line=pts.filter(Boolean),z=0
@@ -2012,7 +2052,7 @@ ${target?`<path d="M43 ${24+94*(5-target)/(5-lo)}H334" stroke="var(--gold)" stro
 <h2>Итоговые оценки</h2><div class=distribution><div class=ring style="background:${d.length?'conic-gradient('+bands.map(b=>b.band).join(',')+')':'var(--l)'}"><div>${d.length}<small>всего</small></div></div><div class=grow>${bands.map(b=>b.html).join('')||'Пока нет итогов'}</div></div><small>По зачётке, без прогноза и простых зачётов</small>`}
 
 function installInfo(){return `${""}<details class=more><summary>Как установить на телефон</summary><p>iPhone · Открой ссылку в Safari → Поделиться → На экран «Домой».</p><p>Android · Меню Chrome → Установить приложение или Добавить на главный экран.</p><small>Сначала установи и запусти с иконки, потом заполняй зачётку. Ссылка не содержит твоих данных.</small></details>`}
-function copyPage(){$('main').innerHTML=`<div class=row><button class=back onclick="go(4)">‹</button><h1>Резервная копия</h1></div>${safety()}${beforePanel()}${dailyPanel()}<section><b>Данные на этом устройстве</b><p>Данные хранятся только в этом браузере или установленном приложении. Перед сменой устройства сохрани копию.</p><button class=cta onclick="backup()">Скачать копию</button><label class=extraTick><input type=checkbox id=withStyle> Восстановить настройки оформления</label><label>Восстановить резервную копию<input type=file accept=".json,application/json" onchange="restore(this.files[0])"></label></section><small>Последний запрос на скачивание · ${esc(backupInfo())}</small><small>В истории доступны до 25 локальных снимков. Очистка данных браузера удалит и их.</small>`;scrollTo(0,0)}
+function copyPage(){$('main').innerHTML=`<div class=row><button class=back onclick="go(4)">‹</button><h1>Восстановление</h1></div><button class=item onclick="historyView()">История и отмена ›</button>${safety()}${beforePanel()}${dailyPanel()}<section><b>Данные на этом устройстве</b><p>Данные хранятся только в этом браузере или установленном приложении. Перед сменой устройства сохрани копию.</p><button class=cta onclick="backup()">Скачать копию</button><label class=extraTick><input type=checkbox id=withStyle> Восстановить настройки оформления</label><label>Восстановить резервную копию<input type=file accept=".json,application/json" onchange="restore(this.files[0])"></label></section><small>Последний запрос на скачивание · ${esc(backupInfo())}</small><small>В истории доступны до 25 локальных снимков. Очистка данных браузера удалит и их.</small>`;scrollTo(0,0)}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,createdAt:new Date().toISOString(),version:release})],{type:'application/json'}));a.download='Diplom-'+today()+'.json';a.click();backupProgress(0);try{localStorage.setItem(key+'.export',new Date().toLocaleString('ru'));go(4)}catch{}setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function restore(f){if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.grades)||!x.grades.length)throw Error()
 let g=x.grades.map(r=>{if(typeof r.n!='string'||!Number.isInteger(r.s)||r.s<1||r.s>8||!Object.keys(kinds).includes(r.k)||!(r.k==='З'?['-','з']:['-','2','3','4','5']).includes(r.g))throw Error()
@@ -2042,7 +2082,7 @@ function go(n){opened=null;page=n;$('header').hidden=n!==0;$('nav')?.remove();$(
 $('.logo').innerHTML='<svg viewBox="0 0 100 100" style="stroke-width:5"><path d="M10 40L50 22L90 40L50 58Z M25 53V69Q38 68 50 77Q62 68 75 69V53"/><path stroke="#e9a934" d="M88 40V63"/></svg>Диплом'
 function welcome(){
  let b=$('#intro')
- b.innerHTML='<div class=welcomeLogo>'+icon(7)+' Диплом</div><h2>Привет!</h2><p>Выбери семестр и цель. Внутри уже есть план ПГС · ЖБК СПбГАСУ. Его можно изменить.</p><label>Текущий семестр<select id=firstSem>'+sem(db.semester)+'</select></label>'+goalFields()+'<button class=cta onclick="beginApp(true)">Попробовать на примере</button><button class=link onclick="beginApp(false)">Пропустить обучение</button><small>Оценки и задачи хранятся на этом устройстве. Для переноса создай копию в профиле.</small>'
+ b.innerHTML='<div class=welcomeLogo>'+icon(7)+' Диплом</div><h2>Привет!</h2><p>Планируй сдачи, переноси оценки со скриншотов через ИИ и проверяй, что попадёт в диплом. Попробуй всё на учебном примере.</p><p>Загружен план ПГС · ЖБК СПбГАСУ. Его можно изменить.</p><label>Текущий семестр<select id=firstSem>'+sem(db.semester)+'</select></label>'+goalFields()+'<button class=cta onclick="beginApp(true)">Попробовать на примере</button><button class=link onclick="beginApp(false)">Пропустить обучение</button><small>Оценки и задачи хранятся на этом устройстве. Для переноса создай копию в профиле.</small>'
  b.showModal()}
 function beginApp(tour){if(!readGoal())return;term=book=db.semester=+$('#firstSem').value;save();go(0);if(tour)guide();else endGuide()}
 async function sendLink(){
